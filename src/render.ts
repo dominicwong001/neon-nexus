@@ -1356,13 +1356,13 @@ function drawOrbiters(
     ctx.save()
     ctx.translate(x, y)
     if (!lean && glow) {
-      // Same soft aura as Bouncy Ball — soft core + wider falloff.
-      const glowSize = disc.radius * (disc.halo ? 7.4 : 6.2)
+      // Soft aura like Bouncy Ball, dialed down for Sentinel and Halo.
+      const glowSize = disc.radius * (disc.halo ? 5.2 : 4.6)
       ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = disc.fade * (disc.halo ? 0.95 : 0.82)
+      ctx.globalAlpha = disc.fade * (disc.halo ? 0.55 : 0.48)
       ctx.drawImage(glow, -glowSize / 2, -glowSize / 2, glowSize, glowSize)
-      ctx.globalAlpha = disc.fade * 0.4
-      ctx.drawImage(glow, -glowSize, -glowSize, glowSize * 2, glowSize * 2)
+      ctx.globalAlpha = disc.fade * 0.18
+      ctx.drawImage(glow, -glowSize * 0.85, -glowSize * 0.85, glowSize * 1.7, glowSize * 1.7)
       ctx.globalCompositeOperation = 'source-over'
     }
     ctx.globalAlpha = disc.fade
@@ -1375,14 +1375,14 @@ function drawOrbiters(
 function drawSaw(ctx: CanvasRenderingContext2D, r: number, halo: boolean, hub = r * 0.4): void {
   const edge = halo ? '#ff2d3a' : '#ffffff'
   const hot = halo ? '#ff9aa0' : '#ffffff'
-  // Swept teeth — Sentinel blades stay short; Halo a touch longer.
+  // Taller swept spikes for both Sentinel and Halo.
   const spikes = halo ? 10 : 8
-  const tip = r * (halo ? 1.0 : 0.88)
-  const ring = r * (halo ? 0.74 : 0.8)
+  const tip = r * (halo ? 1.18 : 1.12)
+  const ring = r * (halo ? 0.68 : 0.72)
   const hole = hub
   const step = (Math.PI * 2) / spikes
-  const base = step * (halo ? 0.36 : 0.42)
-  const leanAmt = step * (halo ? 0.4 : 0.3)
+  const base = step * (halo ? 0.34 : 0.38)
+  const leanAmt = step * (halo ? 0.42 : 0.34)
   ctx.beginPath()
   for (let i = 0; i < spikes; i++) {
     const a = (i / spikes) * Math.PI * 2 - Math.PI / 2
