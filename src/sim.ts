@@ -1582,9 +1582,9 @@ function holeStackAmount(state: GameState, enemy: Enemy): number {
     if (well.blast > 0 || well.radius <= 0) continue
     if (Math.hypot(enemy.x - well.x, enemy.y - well.y) > well.radius + enemy.radius) continue
     if (well.closing > 0 && !well.crimson) {
-      // Ease from stacked → separated over the close — not an instant unstack.
+      // Ease from stacked → separated over the close — a bit front-loaded.
       const frac = well.closeMax > 0 ? well.closing / well.closeMax : 0
-      best = Math.max(best, Math.max(0, Math.min(1, frac)))
+      best = Math.max(best, Math.max(0, Math.min(1, frac ** 1.7)))
       continue
     }
     best = 1
@@ -1809,7 +1809,16 @@ function moveOrbs(state: GameState, _input: Input, dt: number, events: StepEvent
   }
 }
 
-export function orbitDiscs(state: GameState): { x: number; y: number; spin: number; fade: number; halo: boolean; radius: number }[] {
+export function orbitDiscs(state: GameState): {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  spin: number
+  fade: number
+  halo: boolean
+  radius: number
+}[] {
   const count = orbiterCount(state.mods.orbiter)
   if (count === 0) return []
   const halo = state.mods.orbiter >= OVERDRIVE
@@ -1821,15 +1830,20 @@ export function orbitDiscs(state: GameState): { x: number; y: number; spin: numb
     if (t >= active) return []
     fade = Math.min(1, t / 0.22, (active - t) / 0.5)
   }
-  const turn = state.time * orbitRate(state.mods.orbiter)
+  const omega = orbitRate(state.mods.orbiter)
+  const turn = state.time * omega
   const orbit = discOrbit(state.mods.orbiter)
   const radius = discRadius(state.mods.orbiter)
   const discs = []
   for (let i = 0; i < count; i++) {
     const angle = turn + (i * Math.PI * 2) / count
+    const ca = Math.cos(-angle)
+    const sa = Math.sin(-angle)
     discs.push({
-      x: state.playerX + Math.cos(-angle) * orbit,
-      y: state.playerY + Math.sin(-angle) * orbit,
+      x: state.playerX + ca * orbit,
+      y: state.playerY + sa * orbit,
+      vx: state.playerVx + sa * orbit * omega,
+      vy: state.playerVy - ca * orbit * omega,
       spin: -angle * discTurn(state.mods.orbiter),
       fade,
       halo,

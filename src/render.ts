@@ -1027,20 +1027,22 @@ function paintConeTrail(
   color: string,
   baseWidth: number,
   maxLen = Infinity,
+  strength = 1,
 ): void {
   if (lean) return
-  if (speed < 40) return
+  if (speed < 40 || strength < 0.04) return
   const len = Math.min(maxLen, Math.min(90, Math.max(10, speed * 0.055)))
   if (len < 5) return
   const half = Math.max(2.2, baseWidth * 0.5)
+  const a = Math.max(0, Math.min(1, strength))
   ctx.save()
   ctx.translate(X(x), Y(y))
   ctx.rotate(heading)
   // Tip sits just behind the projectile; base flares out opposite velocity.
   const tip = -2
   const grad = ctx.createLinearGradient(tip, 0, tip - len, 0)
-  grad.addColorStop(0, trailInk(color, 0.42))
-  grad.addColorStop(0.55, trailInk(color, 0.16))
+  grad.addColorStop(0, trailInk(color, 0.42 * a))
+  grad.addColorStop(0.55, trailInk(color, 0.16 * a))
   grad.addColorStop(1, trailInk(color, 0))
   ctx.fillStyle = grad
   ctx.beginPath()
@@ -1063,9 +1065,10 @@ function paintVelocityTrail(
   color: string,
   baseWidth: number,
   maxLen = Infinity,
+  strength = 1,
 ): void {
   const speed = Math.hypot(vx, vy)
-  paintConeTrail(ctx, X, Y, x, y, Math.atan2(vy, vx), speed, color, baseWidth, maxLen)
+  paintConeTrail(ctx, X, Y, x, y, Math.atan2(vy, vx), speed, color, baseWidth, maxLen, strength)
 }
 
 function drawBullets(
@@ -1445,9 +1448,23 @@ function drawOrbiters(
 ): void {
   const discs = orbitDiscs(state)
   if (discs.length === 0) return
-  const glow = lean ? null : glowFor(discs[0]?.halo ? '#ff2d3a' : '#ffffff')
+  const ink = discs[0]?.halo ? '#ff2d3a' : '#ffffff'
+  const glow = lean ? null : glowFor(ink)
   for (const disc of discs) {
     if (disc.fade < 0.04) continue
+    paintVelocityTrail(
+      ctx,
+      X,
+      Y,
+      disc.x,
+      disc.y,
+      disc.vx,
+      disc.vy,
+      ink,
+      disc.radius * 0.85,
+      Infinity,
+      disc.fade,
+    )
     const x = X(disc.x)
     const y = Y(disc.y)
     const hub = disc.radius * 0.4
