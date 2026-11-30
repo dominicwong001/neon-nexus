@@ -1568,11 +1568,12 @@ function moveEnemies(state: GameState, input: Input, dt: number): void {
 
 function insideActiveHole(state: GameState, enemy: Enemy): boolean {
   for (const well of state.holes) {
-    // Keep soft-overlap for the whole close (and Singularity blast) so stacked
-    // hostiles release in one pop — not once as the well pinches, then again on vanish.
-    const span = well.blast > 0 ? well.blastRadius : well.radius
-    if (span <= 0) continue
-    if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= span + enemy.radius) return true
+    // Soft-overlap only while actively sucking. Base BH unstacks when closing starts;
+    // Singularity keeps the stack through the pinch until it detonates.
+    if (well.blast > 0) continue
+    if (well.closing > 0 && !well.crimson) continue
+    if (well.radius <= 0) continue
+    if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= well.radius + enemy.radius) return true
   }
   return false
 }
@@ -2525,11 +2526,7 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
       well.closing = 0
       well.closeMax = -1
       if (well.crimson) collapseHole(state, well, events)
-      else {
-        // Base Black Hole: one outward release of stacked hostiles, then gone.
-        releaseHoleStack(state, well)
-        state.holes.splice(i, 1)
-      }
+      else state.holes.splice(i, 1)
       continue
     }
     well.life -= dt
@@ -2545,6 +2542,9 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
     const close = holeCloseTime(well.crimson)
     well.closing = close
     well.closeMax = close
+    // Base Black Hole: stop suck and gently unstack right as it starts collapsing.
+    // Singularity keeps pulling until the final detonation.
+    if (!well.crimson) unstackHoleEnemies(state, well)
   }
   if (rank <= 0) return
   state.holeCd -= dt
@@ -2665,26 +2665,40 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
   return hit
 }
 
-/** One outward release — spreads the stack so separation does not pop them again. */
-function releaseHoleStack(state: GameState, well: Hole, reach = well.radius, kickBase = 280): void {
-  const trapped = enemiesInWell(state, well, Math.max(reach, 1))
+/** Gentle unstack when a base Black Hole starts collapsing — no dramatic fling. */
+function unstackHoleEnemies(state: GameState, well: Hole): void {
+  const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
   if (trapped.length === 0) return
-  const step = (Math.PI * 2) / trapped.length
-  for (let i = 0; i < trapped.length; i++) {
-    const enemy = trapped[i]!
-    const dx = enemy.x - well.x
-    const dy = enemy.y - well.y
-    const dist = Math.hypot(dx, dy)
-    const ang = dist < 0.01 ? enemy.phase + i * step : Math.atan2(dy, dx)
-    const nx = Math.cos(ang)
-    const ny = Math.sin(ang)
-    const kick = kickBase + Math.min(220, well.absorbed * 0.05)
-    enemy.vx = nx * kick
-    enemy.vy = ny * kick
-    // Fan them onto a ring past their radii so the next separate pass is quiet.
-    const park = Math.max(dist, enemy.radius * 2.2) + i * enemy.radius * 0.15
-    enemy.x = well.x + nx * park
-    enemy.y = well.y + ny * park
+  for (const enemy of trapped) {
+    // Kill leftover suck velocity so they don't keep diving into each other.
+    enemy.vx = 0
+    enemy.vy = 0
+  }
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 0; i < trapped.length; i++) {
+      const a = trapped[i]!
+      for (let j = i + 1; j < trapped.length; j++) {
+        const b = trapped[j]!
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let dist = Math.hypot(dx, dy)
+        const min = a.radius + b.radius + 6 * BODY
+        if (dist >= min) continue
+        if (dist < 0.01) {
+          const ang = a.phase + b.phase + pass
+          dx = Math.cos(ang)
+          dy = Math.sin(ang)
+          dist = 1
+        }
+        const nx = dx / dist
+        const ny = dy / dist
+        const push = (min - dist) * 0.5
+        a.x -= nx * push
+        a.y -= ny * push
+        b.x += nx * push
+        b.y += ny * push
+      }
+    }
   }
 }
 
@@ -2730,18 +2744,20 @@ function collapseHole(state: GameState, well: Hole, events: StepEvents): void {
     width: 2.8,
   })
   singularityDust(state, well.x, well.y, well.absorbed)
-  // Snapshot before damage removes anyone — one blast kick only.
-  const trapped = enemiesInWell(state, well, radius)
-  for (const enemy of trapped) {
-    if (enemy.immortal) continue
+  for (let j = state.enemies.length - 1; j >= 0; j--) {
+    const enemy = state.enemies[j]
+    if (!enemy || enemy.immortal) continue
+    const dist = Math.hypot(enemy.x - well.x, enemy.y - well.y)
+    if (dist > radius + enemy.radius) continue
     damageEnemy(state, enemy, events, dealt, '#ff2d3a', 'hole')
+    if (enemy.fuse > 0) continue
+    const dx = enemy.x - well.x
+    const dy = enemy.y - well.y
+    const span = Math.hypot(dx, dy) || 1
+    const kick = 240 + Math.min(300, well.absorbed * 0.08)
+    enemy.vx += (dx / span) * kick
+    enemy.vy += (dy / span) * kick
   }
-  releaseHoleStack(
-    state,
-    well,
-    radius,
-    240 + Math.min(300, well.absorbed * 0.08),
-  )
 }
 
 const SINGULARITY_DUST = [

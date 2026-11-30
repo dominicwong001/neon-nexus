@@ -1428,7 +1428,7 @@ describe('orbs', () => {
     assert.equal(well.dealt.hole, holeDealtBeforeClose)
     assert.equal(well.shocks.length, shocksBefore)
 
-    // Stacked hostiles are released outward once when the well ends — not twice.
+    // Base BH gently unstacks as soon as collapse starts (no dramatic fling).
     const pop = createGame(0, 2802)
     pop.spawnCd = 999
     pop.fireCd = 10
@@ -1452,31 +1452,58 @@ describe('orbs', () => {
       blastRadius: 0,
     })
     const stacked = [
-      enemy({ x: -4, y: 0, radius: 18, hp: 80, speed: 0, vx: 0, vy: 0, phase: 0.2 }),
-      enemy({ x: 4, y: 0, radius: 18, hp: 80, speed: 0, vx: 0, vy: 0, phase: 1.1 }),
-      enemy({ x: 0, y: 4, radius: 18, hp: 80, speed: 0, vx: 0, vy: 0, phase: 2.0 }),
+      enemy({ x: -4, y: 0, radius: 18, hp: 80, speed: 0, vx: -40, vy: 0, phase: 0.2 }),
+      enemy({ x: 4, y: 0, radius: 18, hp: 80, speed: 0, vx: 40, vy: 0, phase: 1.1 }),
+      enemy({ x: 0, y: 4, radius: 18, hp: 80, speed: 0, vx: 0, vy: -40, phase: 2.0 }),
     ]
     pop.enemies.push(...stacked)
     step(pop, input({ aimActive: false }), 1 / 30)
     assert.ok((pop.holes[0]?.closing ?? 0) > 0)
-    // Still stacked while closing — no early bust.
-    for (const foe of stacked) {
-      assert.ok(Math.hypot(foe.x, foe.y) < 40, `early release at ${Math.hypot(foe.x, foe.y)}`)
-    }
-    run(pop, input({ aimActive: false }), holeCloseTime(false) + 1 / 60)
-    assert.equal(pop.holes.length, 0)
-    const outward = stacked.map((foe) => foe.vx * foe.x + foe.vy * foe.y)
-    assert.ok(outward.every((dot) => dot > 0), 'expected one outward release')
-    const speeds = stacked.map((foe) => Math.hypot(foe.vx, foe.vy))
-    assert.ok(speeds.every((s) => s > 100))
-    // Next frames must not re-impulse — speed only decays / steers, not a second burst.
-    const before = speeds.slice()
-    step(pop, input({ aimActive: false }), 1 / 60)
-    step(pop, input({ aimActive: false }), 1 / 60)
+    // Instantly unstacked — no more soft overlap.
     for (let i = 0; i < stacked.length; i++) {
-      const now = Math.hypot(stacked[i]!.vx, stacked[i]!.vy)
-      assert.ok(now < before[i]! * 1.15, `second bust boosted speed ${before[i]} -> ${now}`)
+      for (let j = i + 1; j < stacked.length; j++) {
+        const a = stacked[i]!
+        const b = stacked[j]!
+        const gap = Math.hypot(b.x - a.x, b.y - a.y)
+        assert.ok(gap >= a.radius + b.radius + 5 * BODY - 0.5, `still overlapping: ${gap}`)
+      }
+      // Suck velocity cleared; no dramatic burst speed.
+      assert.ok(Math.hypot(stacked[i]!.vx, stacked[i]!.vy) < 80)
     }
+    // Singularity mid-close still allows soft-overlap (keeps sucking until detonation).
+    const hold = createGame(0, 2803)
+    hold.spawnCd = 999
+    hold.fireCd = 10
+    hold.invuln = 5
+    hold.holeCd = 999
+    const close = holeCloseTime(true)
+    hold.holes.push({
+      x: 0,
+      y: 0,
+      life: 0,
+      max: 2.5,
+      radius: holeRadius(5),
+      pull: 0,
+      damage: 0,
+      tickCd: 99,
+      absorbed: 80,
+      crimson: true,
+      closing: close * 0.7,
+      closeMax: close,
+      blast: 0,
+      blastMax: 0,
+      blastRadius: 0,
+    })
+    const pinned = [
+      enemy({ x: -6, y: 0, radius: 18, hp: 800, speed: 0, vx: 0, vy: 0, phase: 0.3 }),
+      enemy({ x: 6, y: 0, radius: 18, hp: 800, speed: 0, vx: 0, vy: 0, phase: 1.4 }),
+    ]
+    hold.enemies.push(...pinned)
+    step(hold, input({ aimActive: false }), 1 / 30)
+    assert.ok((hold.holes[0]?.closing ?? 0) > 0)
+    assert.equal(hold.holes[0]?.blast ?? 0, 0)
+    const pinGap = Math.hypot(pinned[1]!.x - pinned[0]!.x, pinned[1]!.y - pinned[0]!.y)
+    assert.ok(pinGap < pinned[0]!.radius + pinned[1]!.radius - 2, `singularity should still stack, gap=${pinGap}`)
 
     const nova = createGame(0, 29)
     nova.spawnCd = 999
