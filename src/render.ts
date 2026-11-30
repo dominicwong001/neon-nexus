@@ -941,7 +941,8 @@ function drawEnemies(
   for (const e of state.enemies) {
     const shard = e.ballistic && e.kind === 3
     const bolt = e.ballistic && e.kind === 1
-    if (e.ballistic) {
+    // Pentagon bolts get cones; giant hex shards stay clean (no trail).
+    if (bolt) {
       paintVelocityTrail(
         ctx,
         X,
@@ -1833,14 +1834,17 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.restore()
 
   const speed = Math.hypot(state.playerVx, state.playerVy)
-  // Drift frame-shadows — more ghosts at higher ranks when moving.
-  const ghosts = state.mods.drift
-  if (ghosts > 0 && speed > 55 && !lean) {
-    for (let i = ghosts; i >= 1; i--) {
-      const lag = i * (0.028 + ghosts * 0.004)
+  // Drift frame-shadows — denser pack, frame count scales with rank.
+  const rank = state.mods.drift
+  if (rank > 0 && speed > 55 && !lean) {
+    const frames = 3 + rank * 3 // 6 → 9 → 12 → 15
+    const span = 0.05 + rank * 0.018
+    for (let i = frames; i >= 1; i--) {
+      const t = i / frames
+      const lag = t * span
       const gx = -state.playerVx * lag
       const gy = -state.playerVy * lag
-      const fade = (0.12 + ghosts * 0.03) * (1 - (i - 1) / (ghosts + 0.35))
+      const fade = (0.1 + rank * 0.025) * (1 - t * 0.82)
       ctx.save()
       ctx.translate(gx, gy)
       paintShipHull(ctx, state.aim, '#071016', '#ffffff', fade)
