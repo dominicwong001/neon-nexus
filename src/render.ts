@@ -951,7 +951,7 @@ function drawEnemies(
         e.vx,
         e.vy,
         ENEMY_COLOR[e.kind],
-        (bolt ? 5.6 : 7.2) * BODY,
+        (bolt ? 8.5 : 11) * BODY,
       )
     }
     ctx.save()
@@ -1029,20 +1029,21 @@ function paintConeTrail(
   maxLen = Infinity,
   strength = 1,
 ): void {
-  if (lean) return
-  if (speed < 40 || strength < 0.04) return
-  const len = Math.min(maxLen, Math.min(90, Math.max(10, speed * 0.055)))
-  if (len < 5) return
-  const half = Math.max(2.2, baseWidth * 0.5)
+  // Cones stay on in Fast mode — they're cheap and the motion read depends on them.
+  if (speed < 28 || strength < 0.04) return
+  // ~0.22s of travel, with a high ceiling so stream / rockets / discs read clearly.
+  const len = Math.min(maxLen, Math.min(260, Math.max(40, speed * 0.22)))
+  if (len < 8) return
+  const half = Math.max(3.6, baseWidth * 0.55)
   const a = Math.max(0, Math.min(1, strength))
   ctx.save()
   ctx.translate(X(x), Y(y))
   ctx.rotate(heading)
   // Tip sits just behind the projectile; base flares out opposite velocity.
-  const tip = -2
+  const tip = -3
   const grad = ctx.createLinearGradient(tip, 0, tip - len, 0)
-  grad.addColorStop(0, trailInk(color, 0.42 * a))
-  grad.addColorStop(0.55, trailInk(color, 0.16 * a))
+  grad.addColorStop(0, trailInk(color, 0.55 * a))
+  grad.addColorStop(0.45, trailInk(color, 0.22 * a))
   grad.addColorStop(1, trailInk(color, 0))
   ctx.fillStyle = grad
   ctx.beginPath()
@@ -1082,7 +1083,7 @@ function drawBullets(
     // Keep the cone from starting behind the ship — only as far back as the muzzle.
     const ahead = speed > 1 ? ((b.x - state.playerX) * b.vx + (b.y - state.playerY) * b.vy) / speed : 0
     const maxLen = Math.max(0, ahead - TUNING.muzzle * 0.35)
-    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 5.2 * BODY, maxLen)
+    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 7.4 * BODY, maxLen)
   }
   if (!lean) {
   const glow = glowFor('#ffffff')
@@ -1130,7 +1131,7 @@ function drawBalls(
       ball.vx,
       ball.vy,
       ball.quantum ? '#ff2d3a' : '#ffffff',
-      Math.max(5.5, ball.radius * 0.9),
+      Math.max(9, ball.radius * 1.15),
     )
     const x = X(ball.x)
     const y = Y(ball.y)
@@ -1461,7 +1462,7 @@ function drawOrbiters(
       disc.vx,
       disc.vy,
       ink,
-      disc.radius * 0.85,
+      disc.radius * 1.15,
       Infinity,
       disc.fade,
     )
@@ -1620,13 +1621,10 @@ function drawMortars(
     const heading = pose.heading
     const ink = shell.storm ? '#ff2d3a' : '#ffffff'
     {
-      const back = shellPose(shell, Math.max(0, p - 0.05))
-      const dx = pose.x - back.x
-      const dy = pose.y - back.y
-      const speed = Math.hypot(dx, dy) / 0.05
-      // Grow with flight so the cone never starts behind the drone.
-      const grown = Math.min(1, p / 0.12)
-      paintConeTrail(ctx, X, Y, pose.x, pose.y, heading, speed, ink, 7.2, 18 + grown * 62)
+      // shellPose vx/vy are d(pos)/dp — convert to world speed with flight time.
+      const speed = Math.hypot(pose.vx, pose.vy) / Math.max(0.12, shell.flight)
+      const grown = Math.min(1, p / 0.1)
+      paintConeTrail(ctx, X, Y, pose.x, pose.y, heading, speed, ink, 10, 28 + grown * 200)
     }
     ctx.save()
     ctx.translate(X(groundX), Y(groundY))
