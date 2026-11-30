@@ -1510,6 +1510,8 @@ function drawOrbiters(
   const glow = lean ? null : glowFor(ink)
   for (const disc of discs) {
     if (disc.fade < 0.04) continue
+    const hub = disc.radius * 0.4
+    // Trail matches the hub's outer black circle diameter, not the spike tips.
     paintOrbitTrail(
       ctx,
       X,
@@ -1520,12 +1522,11 @@ function drawOrbiters(
       disc.orbit,
       disc.omega,
       ink,
-      disc.radius * 2,
+      hub * 2,
       disc.fade,
     )
     const x = X(disc.x)
     const y = Y(disc.y)
-    const hub = disc.radius * 0.4
     ctx.save()
     ctx.translate(x, y)
     if (!lean && glow) {
@@ -1548,9 +1549,9 @@ function drawOrbiters(
 function drawSaw(ctx: CanvasRenderingContext2D, r: number, halo: boolean, hub = r * 0.4): void {
   const edge = halo ? '#ff2d3a' : '#ffffff'
   const hot = halo ? '#ff9aa0' : '#ffffff'
-  // Taller swept spikes for both Sentinel and Halo.
+  // Slightly shorter spikes so the hub reads clearer.
   const spikes = halo ? 10 : 8
-  const tip = r * (halo ? 1.18 : 1.12)
+  const tip = r * (halo ? 1.06 : 1.02)
   const ring = r * (halo ? 0.68 : 0.72)
   const hole = hub
   const step = (Math.PI * 2) / spikes
