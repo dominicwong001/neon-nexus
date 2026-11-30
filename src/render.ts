@@ -951,9 +951,7 @@ function drawEnemies(
         e.vx,
         e.vy,
         ENEMY_COLOR[e.kind],
-        (bolt ? 2.4 : 2.8) * BODY,
-        8,
-        bolt ? 0.024 : 0.03,
+        (bolt ? 5.6 : 7.2) * BODY,
       )
     }
     ctx.save()
@@ -1003,7 +1001,57 @@ function drawEnemies(
   }
 }
 
-/** Motion streak like drone rockets — samples backward along velocity. */
+function trailInk(color: string, alpha: number): string {
+  if (color.startsWith('#') && (color.length === 7 || color.length === 4)) {
+    const full =
+      color.length === 4
+        ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`
+        : color
+    const r = Number.parseInt(full.slice(1, 3), 16)
+    const g = Number.parseInt(full.slice(3, 5), 16)
+    const b = Number.parseInt(full.slice(5, 7), 16)
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+  return color
+}
+
+/** Transparent cone streak — length scales with speed, tip at the body. */
+function paintConeTrail(
+  ctx: CanvasRenderingContext2D,
+  X: (x: number) => number,
+  Y: (y: number) => number,
+  x: number,
+  y: number,
+  heading: number,
+  speed: number,
+  color: string,
+  baseWidth: number,
+  maxLen = Infinity,
+): void {
+  if (lean) return
+  if (speed < 40) return
+  const len = Math.min(maxLen, Math.min(90, Math.max(10, speed * 0.055)))
+  if (len < 5) return
+  const half = Math.max(2.2, baseWidth * 0.5)
+  ctx.save()
+  ctx.translate(X(x), Y(y))
+  ctx.rotate(heading)
+  // Tip sits just behind the projectile; base flares out opposite velocity.
+  const tip = -2
+  const grad = ctx.createLinearGradient(tip, 0, tip - len, 0)
+  grad.addColorStop(0, trailInk(color, 0.42))
+  grad.addColorStop(0.55, trailInk(color, 0.16))
+  grad.addColorStop(1, trailInk(color, 0))
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.moveTo(tip, 0)
+  ctx.lineTo(tip - len, half)
+  ctx.lineTo(tip - len, -half)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
 function paintVelocityTrail(
   ctx: CanvasRenderingContext2D,
   X: (x: number) => number,
@@ -1013,27 +1061,11 @@ function paintVelocityTrail(
   vx: number,
   vy: number,
   color: string,
-  width: number,
-  steps = 8,
-  span = 0.028,
+  baseWidth: number,
+  maxLen = Infinity,
 ): void {
-  if (lean) return
   const speed = Math.hypot(vx, vy)
-  if (speed < 40) return
-  ctx.save()
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  for (let i = steps; i >= 1; i--) {
-    const backT = i * span
-    const frontT = (i - 1) * span
-    ctx.globalAlpha = ((steps - i + 1) / (steps + 1)) * 0.3
-    ctx.beginPath()
-    ctx.moveTo(X(x - vx * backT), Y(y - vy * backT))
-    ctx.lineTo(X(x - vx * frontT), Y(y - vy * frontT))
-    ctx.stroke()
-  }
-  ctx.restore()
+  paintConeTrail(ctx, X, Y, x, y, Math.atan2(vy, vx), speed, color, baseWidth, maxLen)
 }
 
 function drawBullets(
@@ -1043,7 +1075,11 @@ function drawBullets(
   Y: (y: number) => number,
 ): void {
   for (const b of state.bullets) {
-    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 2.2 * BODY, 8, 0.022)
+    const speed = Math.hypot(b.vx, b.vy)
+    // Keep the cone from starting behind the ship — only as far back as the muzzle.
+    const ahead = speed > 1 ? ((b.x - state.playerX) * b.vx + (b.y - state.playerY) * b.vy) / speed : 0
+    const maxLen = Math.max(0, ahead - TUNING.muzzle * 0.35)
+    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 5.2 * BODY, maxLen)
   }
   if (!lean) {
   const glow = glowFor('#ffffff')
@@ -1091,9 +1127,7 @@ function drawBalls(
       ball.vx,
       ball.vy,
       ball.quantum ? '#ff2d3a' : '#ffffff',
-      Math.max(2.2, ball.radius * 0.45),
-      9,
-      0.026,
+      Math.max(5.5, ball.radius * 0.9),
     )
     const x = X(ball.x)
     const y = Y(ball.y)
@@ -1568,22 +1602,14 @@ function drawMortars(
     const groundY = shell.sy + (shell.ty - shell.sy) * p
     const heading = pose.heading
     const ink = shell.storm ? '#ff2d3a' : '#ffffff'
-    if (!lean) {
-    const steps = 8
-    ctx.save()
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 2.4
-    for (let i = steps; i >= 1; i--) {
-      const back = shellPose(shell, Math.max(0, p - i * 0.028))
-      const front = shellPose(shell, Math.max(0, p - (i - 1) * 0.028))
-      ctx.globalAlpha = ((steps - i + 1) / (steps + 1)) * 0.28
-      ctx.beginPath()
-      ctx.moveTo(X(back.x), Y(back.y))
-      ctx.lineTo(X(front.x), Y(front.y))
-      ctx.stroke()
-    }
-    ctx.restore()
+    {
+      const back = shellPose(shell, Math.max(0, p - 0.05))
+      const dx = pose.x - back.x
+      const dy = pose.y - back.y
+      const speed = Math.hypot(dx, dy) / 0.05
+      // Grow with flight so the cone never starts behind the drone.
+      const grown = Math.min(1, p / 0.12)
+      paintConeTrail(ctx, X, Y, pose.x, pose.y, heading, speed, ink, 7.2, 18 + grown * 62)
     }
     ctx.save()
     ctx.translate(X(groundX), Y(groundY))
