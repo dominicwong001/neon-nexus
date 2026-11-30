@@ -939,13 +939,28 @@ function drawEnemies(
   }
 
   for (const e of state.enemies) {
+    const shard = e.ballistic && e.kind === 3
+    const bolt = e.ballistic && e.kind === 1
+    if (e.ballistic) {
+      paintVelocityTrail(
+        ctx,
+        X,
+        Y,
+        e.x,
+        e.y,
+        e.vx,
+        e.vy,
+        ENEMY_COLOR[e.kind],
+        (bolt ? 2.4 : 2.8) * BODY,
+        8,
+        bolt ? 0.024 : 0.03,
+      )
+    }
     ctx.save()
     ctx.translate(X(e.x), Y(e.y))
     ctx.rotate(e.angle)
     const primed = e.fuse > 0
     const lit = primed && hexFuseLit(e.fuse)
-    const shard = e.ballistic && e.kind === 3
-    const bolt = e.ballistic && e.kind === 1
     const charging = !e.ballistic && e.kind === 1 && e.windup > 0
     const chargeT = charging ? 1 - e.windup / Math.max(0.01, pentChargeMax(e)) : 0
     if (lit) ctx.scale(1.08, 1.08)
@@ -988,12 +1003,48 @@ function drawEnemies(
   }
 }
 
+/** Motion streak like drone rockets — samples backward along velocity. */
+function paintVelocityTrail(
+  ctx: CanvasRenderingContext2D,
+  X: (x: number) => number,
+  Y: (y: number) => number,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  color: string,
+  width: number,
+  steps = 8,
+  span = 0.028,
+): void {
+  if (lean) return
+  const speed = Math.hypot(vx, vy)
+  if (speed < 40) return
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  for (let i = steps; i >= 1; i--) {
+    const backT = i * span
+    const frontT = (i - 1) * span
+    ctx.globalAlpha = ((steps - i + 1) / (steps + 1)) * 0.3
+    ctx.beginPath()
+    ctx.moveTo(X(x - vx * backT), Y(y - vy * backT))
+    ctx.lineTo(X(x - vx * frontT), Y(y - vy * frontT))
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function drawBullets(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   X: (x: number) => number,
   Y: (y: number) => number,
 ): void {
+  for (const b of state.bullets) {
+    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 2.2 * BODY, 8, 0.022)
+  }
   if (!lean) {
   const glow = glowFor('#ffffff')
   ctx.save()
@@ -1009,15 +1060,12 @@ function drawBullets(
     ctx.translate(X(b.x), Y(b.y))
     ctx.rotate(Math.atan2(b.vy - state.playerVy, b.vx - state.playerVx))
     ctx.scale(BODY, BODY)
+    // Same footprint as the old diamond — solid rectangle stream.
     ctx.fillStyle = '#ffffff'
     ctx.strokeStyle = '#ffffff'
     ctx.lineWidth = 1.25
     ctx.beginPath()
-    ctx.moveTo(12, 0)
-    ctx.lineTo(0, 3.2)
-    ctx.lineTo(-10, 0)
-    ctx.lineTo(0, -3.2)
-    ctx.closePath()
+    ctx.rect(-10, -3.2, 22, 6.4)
     ctx.fill()
     ctx.stroke()
     ctx.restore()
@@ -1034,6 +1082,19 @@ function drawBalls(
   const white = glowFor('#ffffff')
   const red = glowFor('#ff2d3a')
   for (const ball of state.balls) {
+    paintVelocityTrail(
+      ctx,
+      X,
+      Y,
+      ball.x,
+      ball.y,
+      ball.vx,
+      ball.vy,
+      ball.quantum ? '#ff2d3a' : '#ffffff',
+      Math.max(2.2, ball.radius * 0.45),
+      9,
+      0.026,
+    )
     const x = X(ball.x)
     const y = Y(ball.y)
     const sheet = ball.quantum ? red : white
@@ -1632,6 +1693,27 @@ function drawDrone(
   ctx.restore()
 }
 
+function paintShipHull(ctx: CanvasRenderingContext2D, aim: number, fill: string, stroke: string, alpha: number): void {
+  ctx.save()
+  ctx.globalAlpha *= alpha
+  ctx.rotate(aim)
+  ctx.scale(BODY, BODY)
+  ctx.fillStyle = fill
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 2.5
+  ctx.lineJoin = 'miter'
+  ctx.miterLimit = 3
+  ctx.beginPath()
+  ctx.moveTo(16, 0)
+  ctx.lineTo(-14, 15)
+  ctx.lineTo(-6, 0)
+  ctx.lineTo(-14, -15)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState): void {
   const blink = state.invuln > 0 && Math.sin(state.time * 38) > 0
   ctx.save()
@@ -1653,6 +1735,21 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.restore()
 
   const speed = Math.hypot(state.playerVx, state.playerVy)
+  // Drift frame-shadows — more ghosts at higher ranks when moving.
+  const ghosts = state.mods.drift
+  if (ghosts > 0 && speed > 55 && !lean) {
+    for (let i = ghosts; i >= 1; i--) {
+      const lag = i * (0.028 + ghosts * 0.004)
+      const gx = -state.playerVx * lag
+      const gy = -state.playerVy * lag
+      const fade = (0.12 + ghosts * 0.03) * (1 - (i - 1) / (ghosts + 0.35))
+      ctx.save()
+      ctx.translate(gx, gy)
+      paintShipHull(ctx, state.aim, '#071016', '#ffffff', fade)
+      ctx.restore()
+    }
+  }
+
   if (speed > 40) {
     ctx.save()
     ctx.rotate(Math.atan2(state.playerVy, state.playerVx) + Math.PI)
@@ -1669,23 +1766,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState): void {
     ctx.restore()
   }
 
-  ctx.save()
-  ctx.rotate(state.aim)
-  ctx.scale(BODY, BODY)
-  ctx.fillStyle = '#071016'
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = 2.5
-  ctx.lineJoin = 'miter'
-  ctx.miterLimit = 3
-  ctx.beginPath()
-  ctx.moveTo(16, 0)
-  ctx.lineTo(-14, 15)
-  ctx.lineTo(-6, 0)
-  ctx.lineTo(-14, -15)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
+  paintShipHull(ctx, state.aim, '#071016', '#ffffff', 1)
   ctx.restore()
 }
 

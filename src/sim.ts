@@ -3088,7 +3088,7 @@ function rollOffers(state: GameState): Offer[] {
 const OFFER_COPY: Record<Exclude<UpgradeId, 'cache'>, { title: string; detail: string }> = {
   pulse: { title: 'Pulse', detail: 'Shots leave the core sooner.' },
   caliber: { title: 'Caliber', detail: 'Each round hits a little harder.' },
-  drift: { title: 'Drift', detail: 'Top speed climbs.' },
+  drift: { title: 'Drift', detail: 'Top speed climbs, and motion leaves sharper frame shadows each rank.' },
   magnet: { title: 'Magnet', detail: 'Orbs race toward the core faster. Each rank pulls harder and reaches a little farther.' },
   fork: { title: 'Fork', detail: 'Two streams sit on the reticle. The next rank adds a third, still tight on the aim.' },
   greed: { title: 'Greed', detail: 'Every orb pays a bonus, and bigger orbs pay a little more.' },
