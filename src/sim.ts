@@ -168,6 +168,8 @@ export interface Hole {
   tickCd: number
   absorbed: number
   crimson: boolean
+  /** Upgrade rank when spawned — denser arms at higher ranks. */
+  rank: number
   closing: number
   closeMax: number
   blast: number
@@ -664,7 +666,7 @@ function freshMods(): Mods {
 /** Pentagon / Giant Pentagon fire timing. */
 export const PENT = {
   charge: 0.75,
-  reload: 1.4,
+  reload: 2.35,
   shotSpeed: 230,
   shotLife: 5.0,
   shotRadius: 16 * BODY,
@@ -673,7 +675,7 @@ export const PENT = {
 
 export const GIANT_PENT = {
   charge: 0.85,
-  reload: 1.65,
+  reload: 2.15,
   shotSpeed: 260,
   fanSpread: 1.55,
   stagger: 0.16,
@@ -1491,7 +1493,7 @@ function tickPentagon(
       }
       enemy.salvo += 1
     } else {
-      firePentFan(state, enemy, 3, PENT.fanSpread, speed, aim)
+      firePentFan(state, enemy, 1, PENT.fanSpread, speed, aim)
       enemy.shotCd = band.reload
       enemy.parked = false
     }
@@ -2071,11 +2073,21 @@ function strikeOrbits(state: GameState, events: StepEvents): void {
     if (disc.fade < 0.45) continue
     for (let j = state.enemies.length - 1; j >= 0; j--) {
       const enemy = state.enemies[j]
-      if (!enemy || enemy.ballistic || enemy.orbitCd > 0) continue
+      if (!enemy) continue
       const dx = disc.x - enemy.x
       const dy = disc.y - enemy.y
       const reach = disc.radius + enemy.radius
       if (dx * dx + dy * dy > reach * reach) continue
+      // Guardian's Halo carves through enemy projectiles (orbitCd is shot life on bolts).
+      if (enemy.ballistic) {
+        if (!disc.halo) continue
+        burst(state, enemy.x, enemy.y, ENEMY_COLOR[enemy.kind] ?? '#ff2d3a', 8, 180)
+        shatterEnemyDebris(state, enemy)
+        spawnImpact(state, disc.x, disc.y)
+        state.enemies.splice(j, 1)
+        continue
+      }
+      if (enemy.orbitCd > 0) continue
       enemy.orbitCd = 0.42
       const shove = orbiterShove(state.mods.orbiter)
       if (shove > 0) shoveFromDisc(state, enemy, disc.x, disc.y, shove)
@@ -2590,6 +2602,7 @@ function spawnHole(state: GameState, rank: number, viewW: number, viewH: number)
     tickCd: HOLE.tick * 0.35,
     absorbed: 0,
     crimson: singularity(rank),
+    rank,
     closing: 0,
     closeMax: holeCloseTime(singularity(rank)),
     blast: 0,

@@ -563,7 +563,7 @@ describe('hostiles', () => {
     const spun = pent.angle
     step(state, input({ aimActive: false, viewW: 1400, viewH: 900 }), 1 / 30)
     assert.notEqual(pent.angle, spun)
-    // Charge brakes in place, then a 3-shot fan fires toward the player.
+    // Charge brakes in place, then a single bolt fires toward the player.
     state.enemies = state.enemies.filter((e) => !e.ballistic)
     pent.shotCd = 0
     pent.windup = 0.001
@@ -576,7 +576,8 @@ describe('hostiles', () => {
     assert.equal(pent.parked, false)
     assert.ok(Math.abs(pent.x - holdX) < 1)
     const bolts = state.enemies.filter((e) => e.ballistic && e.kind === 1)
-    assert.equal(bolts.length, 3)
+    assert.equal(bolts.length, 1)
+    assert.ok(PENT.reload > 2)
     for (const bolt of bolts) {
       assert.equal(bolt.immortal, true)
       assert.ok(bolt.radius >= PENT.shotRadius - 0.01)
@@ -628,7 +629,7 @@ describe('hostiles', () => {
     run(state, input({ aimActive: false, viewW: 1600, viewH: 900 }), PENT.charge + 0.05)
     assert.equal(pent.windup, 0)
     assert.equal(pent.parked, false)
-    assert.equal(state.enemies.filter((e) => e.ballistic && e.kind === 1).length, 3)
+    assert.equal(state.enemies.filter((e) => e.ballistic && e.kind === 1).length, 1)
 
     const giant = createGame(0, 45)
     giant.spawnCd = 999
@@ -1401,6 +1402,7 @@ describe('orbs', () => {
       tickCd: 99,
       absorbed: 0,
       crimson: false,
+      rank: 2,
       closing: 0,
       closeMax: 0,
       blast: 0,
@@ -1447,6 +1449,7 @@ describe('orbs', () => {
       tickCd: 99,
       absorbed: 40,
       crimson: false,
+      rank: 2,
       closing: 0,
       closeMax: closeDur,
       blast: 0,
@@ -1497,6 +1500,7 @@ describe('orbs', () => {
       tickCd: 99,
       absorbed: 80,
       crimson: true,
+      rank: 5,
       closing: close * 0.7,
       closeMax: close,
       blast: 0,
@@ -1531,6 +1535,7 @@ describe('orbs', () => {
       tickCd: 1,
       absorbed: 180,
       crimson: true,
+      rank: 5,
       closing: 0,
       closeMax: holeCloseTime(true),
       blast: 0,
@@ -2008,6 +2013,60 @@ describe('orbs', () => {
     quiet.enemies.push(enemy({ x: 0, y: 0, radius: 240, hp: 8, speed: 0 }))
     step(quiet, input({ aimActive: false }), 1 / 60)
     assert.equal(quiet.enemies[0]?.hp, 8)
+  })
+
+  it("lets Guardian's Halo destroy enemy projectiles while Sentinel ignores them", () => {
+    const sentinel = createGame(0, 91)
+    sentinel.spawnCd = 999
+    sentinel.fireCd = 10
+    sentinel.invuln = 5
+    sentinel.mods.orbiter = 1
+    sentinel.orbitTime = 0.8
+    sentinel.time = 0.5
+    const sDisc = orbitDiscs(sentinel)[0]
+    assert.ok(sDisc)
+    sentinel.enemies.push(
+      enemy({
+        x: sDisc.x,
+        y: sDisc.y,
+        radius: 12,
+        kind: 1,
+        hp: 1,
+        ballistic: true,
+        immortal: true,
+        orbitCd: 2,
+        speed: 200,
+      }),
+    )
+    step(sentinel, input({ aimActive: false }), 1 / 60)
+    assert.equal(sentinel.enemies.filter((e) => e.ballistic).length, 1)
+
+    const halo = createGame(0, 92)
+    halo.spawnCd = 999
+    halo.fireCd = 10
+    halo.invuln = 5
+    halo.mods.orbiter = 6
+    halo.orbitTime = 10
+    halo.time = 0.5
+    const hDisc = orbitDiscs(halo)[0]
+    assert.ok(hDisc)
+    assert.equal(hDisc.halo, true)
+    halo.enemies.push(
+      enemy({
+        x: hDisc.x,
+        y: hDisc.y,
+        radius: 12,
+        kind: 1,
+        hp: 1,
+        ballistic: true,
+        immortal: true,
+        orbitCd: 2,
+        speed: 200,
+      }),
+    )
+    step(halo, input({ aimActive: false }), 1 / 60)
+    assert.equal(halo.enemies.filter((e) => e.ballistic).length, 0)
+    assert.ok(halo.particles.some((p) => p.shard))
   })
 
   it('nudges a hostile off a disc, a little harder at each rank', () => {

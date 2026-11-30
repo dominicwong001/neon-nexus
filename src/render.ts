@@ -163,7 +163,7 @@ function drawHoles(
       if (layer === 'body') paintHoleBlast(ctx, well, X, Y, still)
       continue
     }
-    if (layer === 'body') paintHoleBody(ctx, well, state.time, X, Y, still)
+    if (layer === 'body') paintHoleBody(ctx, well, state.time, X, Y, still, well.rank || state.mods.hole || 1)
     else if (layer === 'void') paintHoleVoid(ctx, well, state.time, X, Y)
     else paintHoleCenterGlow(ctx, well, state.time, X, Y)
   }
@@ -298,6 +298,7 @@ function paintHoleBody(
   X: (x: number) => number,
   Y: (y: number) => number,
   still: boolean,
+  rank = 1,
 ): void {
   const x = X(well.x)
   const y = Y(well.y)
@@ -311,11 +312,13 @@ function paintHoleBody(
   const steps = lean ? 10 : red ? 20 : 18
   const dens = red ? 0.72 : 1
   const alpha = (lr: number, ln: number, fr: number, fn: number) => (lean ? (red ? lr : ln) : red ? fr : fn)
-  const outerN = holeTier(red, 40, 32, 100, 72)
-  const midN = holeTier(red, 48, 40, 124, 88)
-  const ribbonN = holeTier(red, 40, 28, 100, 64)
-  const innerN = holeTier(red, 56, 44, 132, 96)
-  const dustN = lean || still ? (red ? 70 : 56) : red ? 200 : 160
+  // Higher ranks pack denser arms (Singularity rank 5 densest).
+  const armMul = 0.82 + Math.min(5, Math.max(1, rank)) * 0.1
+  const outerN = Math.round(holeTier(red, 40, 32, 100, 72) * armMul)
+  const midN = Math.round(holeTier(red, 48, 40, 124, 88) * armMul)
+  const ribbonN = Math.round(holeTier(red, 40, 28, 100, 64) * armMul)
+  const innerN = Math.round(holeTier(red, 56, 44, 132, 96) * armMul)
+  const dustN = Math.round((lean || still ? (red ? 70 : 56) : red ? 200 : 160) * armMul)
 
   if (!lean) {
     ctx.save()
