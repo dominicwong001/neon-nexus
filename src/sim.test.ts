@@ -1429,12 +1429,13 @@ describe('orbs', () => {
     assert.equal(well.dealt.hole, holeDealtBeforeClose)
     assert.equal(well.shocks.length, shocksBefore)
 
-    // Base BH instantly unstacks when collapse starts — once, no follow-up shove.
+    // Base BH eases out of soft-stack over the close — not an instant unstack.
     const pop = createGame(0, 2802)
     pop.spawnCd = 999
     pop.fireCd = 10
     pop.invuln = 5
     pop.holeCd = 999
+    const closeDur = holeCloseTime(false)
     pop.holes.push({
       x: 0,
       y: 0,
@@ -1447,7 +1448,7 @@ describe('orbs', () => {
       absorbed: 40,
       crimson: false,
       closing: 0,
-      closeMax: holeCloseTime(false),
+      closeMax: closeDur,
       blast: 0,
       blastMax: 0,
       blastRadius: 0,
@@ -1460,23 +1461,23 @@ describe('orbs', () => {
     pop.enemies.push(...stacked)
     step(pop, input({ aimActive: false }), 1 / 30)
     assert.ok((pop.holes[0]?.closing ?? 0) > 0)
+    const earlyGap = Math.hypot(stacked[1]!.x - stacked[0]!.x, stacked[1]!.y - stacked[0]!.y)
+    // Still largely stacked early in the fade.
+    assert.ok(earlyGap < stacked[0]!.radius + stacked[1]!.radius + 2, `expected gradual unstack, early gap=${earlyGap}`)
+    run(pop, input({ aimActive: false }), closeDur * 0.55)
+    assert.ok((pop.holes[0]?.closing ?? 0) > 0)
+    const midGap = Math.hypot(stacked[1]!.x - stacked[0]!.x, stacked[1]!.y - stacked[0]!.y)
+    assert.ok(midGap > earlyGap - 0.5, `expected separation to grow, early=${earlyGap} mid=${midGap}`)
+    run(pop, input({ aimActive: false }), closeDur + 0.15)
+    assert.equal(pop.holes.length, 0)
     for (let i = 0; i < stacked.length; i++) {
       for (let j = i + 1; j < stacked.length; j++) {
         const gap = Math.hypot(stacked[j]!.x - stacked[i]!.x, stacked[j]!.y - stacked[i]!.y)
         assert.ok(
-          gap >= stacked[i]!.radius + stacked[j]!.radius + 5 * BODY - 0.5,
-          `expected no overlap after collapse start, gap=${gap}`,
+          gap >= stacked[i]!.radius + stacked[j]!.radius + 4 * BODY - 1,
+          `expected separated after close, gap=${gap}`,
         )
       }
-      assert.ok(stacked[i]!.freeCd > 0.4)
-      assert.ok(Math.hypot(stacked[i]!.vx, stacked[i]!.vy) < 1)
-    }
-    const afterUnstack = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
-    run(pop, input({ aimActive: false }), holeCloseTime(false) + 0.2)
-    assert.equal(pop.holes.length, 0)
-    for (let i = 0; i < stacked.length; i++) {
-      const moved = Math.hypot(stacked[i]!.x - afterUnstack[i]!.x, stacked[i]!.y - afterUnstack[i]!.y)
-      assert.ok(moved < 6, `second shove moved enemy ${i} by ${moved}`)
     }
     // Singularity mid-close still allows soft-overlap (keeps sucking until detonation).
     const hold = createGame(0, 2803)

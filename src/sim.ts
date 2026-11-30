@@ -1573,16 +1573,21 @@ function moveEnemies(state: GameState, input: Input, dt: number): void {
   separateEnemies(state)
 }
 
-function insideActiveHole(state: GameState, enemy: Enemy): boolean {
+/** 1 = full soft-stack in a well, 0 = normal separation. Base BH eases out during close. */
+function holeStackAmount(state: GameState, enemy: Enemy): number {
+  let best = 0
   for (const well of state.holes) {
-    // Soft-overlap while sucking. Base BH unstacks when collapse starts (no soft stack).
-    // Singularity keeps the stack through the pinch until it detonates.
-    if (well.blast > 0) continue
-    if (well.closing > 0 && !well.crimson) continue
-    if (well.radius <= 0) continue
-    if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= well.radius + enemy.radius) return true
+    if (well.blast > 0 || well.radius <= 0) continue
+    if (Math.hypot(enemy.x - well.x, enemy.y - well.y) > well.radius + enemy.radius) continue
+    if (well.closing > 0 && !well.crimson) {
+      // Ease from stacked → separated over the close — not an instant unstack.
+      const frac = well.closeMax > 0 ? well.closing / well.closeMax : 0
+      best = Math.max(best, Math.max(0, Math.min(1, frac)))
+      continue
+    }
+    best = 1
   }
-  return false
+  return best
 }
 
 function separateEnemies(state: GameState): void {
@@ -1594,14 +1599,15 @@ function separateEnemies(state: GameState): void {
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j]
         if (!b || b.ballistic) continue
-        // Just unstacked from a base Black Hole — do not shove again.
         if (a.freeCd > 0 || b.freeCd > 0) continue
         let dx = b.x - a.x
         let dy = b.y - a.y
         let dist = Math.hypot(dx, dy)
-        // Black Hole suck lets hostiles stack hard, but not into a single point.
-        const sucked = insideActiveHole(state, a) && insideActiveHole(state, b)
-        const pad = sucked ? -Math.min(a.radius, b.radius) * 0.55 : 6 * BODY
+        // Blend soft-stack → hard separation (base BH collapses gradually).
+        const stack = Math.min(holeStackAmount(state, a), holeStackAmount(state, b))
+        const softPad = -Math.min(a.radius, b.radius) * 0.55
+        const hardPad = 6 * BODY
+        const pad = softPad + (hardPad - softPad) * (1 - stack)
         const min = Math.max(4 * BODY, a.radius + b.radius + pad)
         if (dist >= min) continue
         if (dist < 0.01) {
@@ -1615,7 +1621,8 @@ function separateEnemies(state: GameState): void {
         const holdA = a.fuse > 0
         const holdB = b.fuse > 0
         if (holdA && holdB) continue
-        const push = (min - dist) * (holdA || holdB ? 1 : sucked ? 0.22 : 0.5)
+        const strength = holdA || holdB ? 1 : 0.22 + (0.5 - 0.22) * (1 - stack)
+        const push = (min - dist) * strength
         if (!holdA) {
           a.x -= nx * push
           a.y -= ny * push
@@ -2553,9 +2560,14 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
     const close = holeCloseTime(well.crimson)
     well.closing = close
     well.closeMax = close
-    // Base BH: instantly unstack so hostiles stop overlapping (once).
+    // Base BH: stop suck velocity; overlap eases apart over the close (not instant).
     // Singularity keeps sucking/stacking until detonation.
-    if (!well.crimson) unstackHoleEnemies(state, well)
+    if (!well.crimson) {
+      for (const enemy of enemiesInWell(state, well, Math.max(well.radius, 1))) {
+        enemy.vx = 0
+        enemy.vy = 0
+      }
+    }
   }
   if (rank <= 0) return
   state.holeCd -= dt
@@ -2674,44 +2686,6 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
     if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= reach + enemy.radius) hit.push(enemy)
   }
   return hit
-}
-
-/** Instantly unstack hostiles when a base Black Hole starts collapsing — no fling. */
-function unstackHoleEnemies(state: GameState, well: Hole): void {
-  const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
-  if (trapped.length === 0) return
-  const lock = Math.max(0.7, (well.closeMax > 0 ? well.closeMax : holeCloseTime(false)) + 0.3)
-  for (const enemy of trapped) {
-    enemy.vx = 0
-    enemy.vy = 0
-    enemy.freeCd = Math.max(enemy.freeCd, lock)
-  }
-  for (let pass = 0; pass < 8; pass++) {
-    for (let i = 0; i < trapped.length; i++) {
-      const a = trapped[i]!
-      for (let j = i + 1; j < trapped.length; j++) {
-        const b = trapped[j]!
-        let dx = b.x - a.x
-        let dy = b.y - a.y
-        let dist = Math.hypot(dx, dy)
-        const min = a.radius + b.radius + 6 * BODY
-        if (dist >= min) continue
-        if (dist < 0.01) {
-          const ang = a.phase + b.phase + pass
-          dx = Math.cos(ang)
-          dy = Math.sin(ang)
-          dist = 1
-        }
-        const nx = dx / dist
-        const ny = dy / dist
-        const push = (min - dist) * 0.5
-        a.x -= nx * push
-        a.y -= ny * push
-        b.x += nx * push
-        b.y += ny * push
-      }
-    }
-  }
 }
 
 function collapseHole(state: GameState, well: Hole, events: StepEvents): void {

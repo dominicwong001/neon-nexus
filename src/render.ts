@@ -1531,10 +1531,13 @@ function drawMortars(
     ctx.restore()
     if (!lean) {
       const glow = glowFor(ink)
-      const s = 40
+      const s = shell.storm ? 72 : 58
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = shell.storm ? 0.9 : 0.78
       ctx.drawImage(glow, X(pose.x) - s / 2, Y(pose.y) - s / 2, s, s)
+      ctx.globalAlpha = shell.storm ? 0.4 : 0.32
+      ctx.drawImage(glow, X(pose.x) - s, Y(pose.y) - s, s * 2, s * 2)
       ctx.restore()
     }
     ctx.save()
@@ -1568,12 +1571,15 @@ function drawDrone(
   ctx.save()
   ctx.translate(X(pose.x), Y(pose.y))
   ctx.rotate(state.droneFace)
-  if (storm && !lean) {
-    const glow = glowFor('#ff2d3a')
+  if (!lean) {
+    const glow = glowFor(ink)
+    const s = storm ? 78 : 64
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = 0.45
-    ctx.drawImage(glow, -30, -30, 60, 60)
+    ctx.globalAlpha = storm ? 0.85 : 0.72
+    ctx.drawImage(glow, -s / 2, -s / 2, s, s)
+    ctx.globalAlpha = storm ? 0.35 : 0.28
+    ctx.drawImage(glow, -s * 0.9, -s * 0.9, s * 1.8, s * 1.8)
     ctx.restore()
   }
   const r = 13
