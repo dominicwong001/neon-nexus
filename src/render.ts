@@ -951,7 +951,7 @@ function drawEnemies(
         e.vx,
         e.vy,
         ENEMY_COLOR[e.kind],
-        (bolt ? 8.5 : 11) * BODY,
+        e.radius * 2,
       )
     }
     ctx.save()
@@ -1015,7 +1015,7 @@ function trailInk(color: string, alpha: number): string {
   return color
 }
 
-/** Transparent cone streak — length scales with speed, tip at the body. */
+/** Comet streak — thick as the body at the head, tapering to a point behind. */
 function paintConeTrail(
   ctx: CanvasRenderingContext2D,
   X: (x: number) => number,
@@ -1025,7 +1025,8 @@ function paintConeTrail(
   heading: number,
   speed: number,
   color: string,
-  baseWidth: number,
+  /** Full thickness at the projectile (matches its width/diameter). */
+  bodyWidth: number,
   maxLen = Infinity,
   strength = 1,
 ): void {
@@ -1034,22 +1035,22 @@ function paintConeTrail(
   // ~0.22s of travel, with a high ceiling so stream / rockets / discs read clearly.
   const len = Math.min(maxLen, Math.min(260, Math.max(40, speed * 0.22)))
   if (len < 8) return
-  const half = Math.max(3.6, baseWidth * 0.55)
+  const half = Math.max(2.4, bodyWidth * 0.5)
   const a = Math.max(0, Math.min(1, strength))
   ctx.save()
   ctx.translate(X(x), Y(y))
   ctx.rotate(heading)
-  // Tip sits just behind the projectile; base flares out opposite velocity.
-  const tip = -3
-  const grad = ctx.createLinearGradient(tip, 0, tip - len, 0)
-  grad.addColorStop(0, trailInk(color, 0.55 * a))
-  grad.addColorStop(0.45, trailInk(color, 0.22 * a))
+  // Head sits just behind the body — full width — and pinches to a tip opposite velocity.
+  const head = -2
+  const grad = ctx.createLinearGradient(head, 0, head - len, 0)
+  grad.addColorStop(0, trailInk(color, 0.5 * a))
+  grad.addColorStop(0.4, trailInk(color, 0.22 * a))
   grad.addColorStop(1, trailInk(color, 0))
   ctx.fillStyle = grad
   ctx.beginPath()
-  ctx.moveTo(tip, 0)
-  ctx.lineTo(tip - len, half)
-  ctx.lineTo(tip - len, -half)
+  ctx.moveTo(head, half)
+  ctx.lineTo(head, -half)
+  ctx.lineTo(head - len, 0)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
@@ -1064,12 +1065,65 @@ function paintVelocityTrail(
   vx: number,
   vy: number,
   color: string,
-  baseWidth: number,
+  bodyWidth: number,
   maxLen = Infinity,
   strength = 1,
 ): void {
   const speed = Math.hypot(vx, vy)
-  paintConeTrail(ctx, X, Y, x, y, Math.atan2(vy, vx), speed, color, baseWidth, maxLen, strength)
+  paintConeTrail(ctx, X, Y, x, y, Math.atan2(vy, vx), speed, color, bodyWidth, maxLen, strength)
+}
+
+/** Orbital ribbon — follows the disc's curved path, thick at the disc, pinching out. */
+function paintOrbitTrail(
+  ctx: CanvasRenderingContext2D,
+  X: (x: number) => number,
+  Y: (y: number) => number,
+  px: number,
+  py: number,
+  angle: number,
+  orbit: number,
+  omega: number,
+  color: string,
+  bodyWidth: number,
+  strength = 1,
+): void {
+  if (strength < 0.04 || orbit < 8) return
+  const speed = Math.abs(omega) * orbit
+  if (speed < 28) return
+  const trailLen = Math.min(260, Math.max(40, speed * 0.22))
+  const arc = Math.min(Math.PI * 0.95, trailLen / orbit)
+  if (arc < 0.04) return
+  const steps = 14
+  const half0 = Math.max(2.4, bodyWidth * 0.5)
+  const a0 = Math.max(0, Math.min(1, strength))
+  // Sample backward along the orbit (angle decreases as time rewinds).
+  const outer: { x: number; y: number }[] = []
+  const inner: { x: number; y: number }[] = []
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const ang = angle - t * arc
+    const ca = Math.cos(-ang)
+    const sa = Math.sin(-ang)
+    const half = half0 * (1 - t)
+    const cx = px + ca * orbit
+    const cy = py + sa * orbit
+    outer.push({ x: X(cx + ca * half), y: Y(cy + sa * half) })
+    inner.push({ x: X(cx - ca * half), y: Y(cy - sa * half) })
+  }
+  // Soft fade along the arc via stacked tapered fills.
+  for (let seg = 0; seg < steps; seg++) {
+    const t0 = seg / steps
+    const t1 = (seg + 1) / steps
+    const fade = (1 - (t0 + t1) * 0.5) * a0
+    ctx.beginPath()
+    ctx.moveTo(outer[seg]!.x, outer[seg]!.y)
+    ctx.lineTo(outer[seg + 1]!.x, outer[seg + 1]!.y)
+    ctx.lineTo(inner[seg + 1]!.x, inner[seg + 1]!.y)
+    ctx.lineTo(inner[seg]!.x, inner[seg]!.y)
+    ctx.closePath()
+    ctx.fillStyle = trailInk(color, 0.42 * fade)
+    ctx.fill()
+  }
 }
 
 function drawBullets(
@@ -1083,7 +1137,8 @@ function drawBullets(
     // Keep the cone from starting behind the ship — only as far back as the muzzle.
     const ahead = speed > 1 ? ((b.x - state.playerX) * b.vx + (b.y - state.playerY) * b.vy) / speed : 0
     const maxLen = Math.max(0, ahead - TUNING.muzzle * 0.35)
-    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 7.4 * BODY, maxLen)
+    // Stream rect height is 6.4 after BODY scale.
+    paintVelocityTrail(ctx, X, Y, b.x, b.y, b.vx, b.vy, '#ffffff', 6.4 * BODY, maxLen)
   }
   if (!lean) {
   const glow = glowFor('#ffffff')
@@ -1132,7 +1187,7 @@ function drawBalls(
       ball.vx,
       ball.vy,
       ball.quantum ? '#ff2d3a' : '#ffffff',
-      Math.max(9, ball.radius * 1.15),
+      ball.radius * 2,
     )
     const x = X(ball.x)
     const y = Y(ball.y)
@@ -1454,17 +1509,17 @@ function drawOrbiters(
   const glow = lean ? null : glowFor(ink)
   for (const disc of discs) {
     if (disc.fade < 0.04) continue
-    paintVelocityTrail(
+    paintOrbitTrail(
       ctx,
       X,
       Y,
-      disc.x,
-      disc.y,
-      disc.vx,
-      disc.vy,
+      state.playerX,
+      state.playerY,
+      disc.angle,
+      disc.orbit,
+      disc.omega,
       ink,
-      disc.radius * 1.15,
-      Infinity,
+      disc.radius * 2,
       disc.fade,
     )
     const x = X(disc.x)
@@ -1625,7 +1680,8 @@ function drawMortars(
       // shellPose vx/vy are d(pos)/dp — convert to world speed with flight time.
       const speed = Math.hypot(pose.vx, pose.vy) / Math.max(0.12, shell.flight)
       const grown = Math.min(1, p / 0.1)
-      paintConeTrail(ctx, X, Y, pose.x, pose.y, heading, speed, ink, 10, 28 + grown * 200)
+      // Rocket body cross-section ≈ 9.2 tall in local rocket space.
+      paintConeTrail(ctx, X, Y, pose.x, pose.y, heading, speed, ink, 9.2, 28 + grown * 200)
     }
     ctx.save()
     ctx.translate(X(groundX), Y(groundY))

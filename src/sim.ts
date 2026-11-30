@@ -1814,6 +1814,9 @@ export function orbitDiscs(state: GameState): {
   y: number
   vx: number
   vy: number
+  angle: number
+  orbit: number
+  omega: number
   spin: number
   fade: number
   halo: boolean
@@ -1844,6 +1847,9 @@ export function orbitDiscs(state: GameState): {
       y: state.playerY + sa * orbit,
       vx: state.playerVx + sa * orbit * omega,
       vy: state.playerVy - ca * orbit * omega,
+      angle,
+      orbit,
+      omega,
       spin: -angle * discTurn(state.mods.orbiter),
       fade,
       halo,
