@@ -68,6 +68,8 @@ export interface Enemy {
   pendingFan: number
   /** Locked aim for a staggered shotgun follow-up. */
   pendingAim: number
+  /** After a base Black Hole unstack — skip separation so there is no second shove. */
+  freeCd: number
 }
 
 export interface Particle {
@@ -1203,6 +1205,7 @@ function splitCircle(state: GameState, enemy: Enemy, into: 'normal' | 'piece'): 
       pendingCd: 0,
       pendingFan: 0,
       pendingAim: 0,
+      freeCd: 0,
     })
   }
 }
@@ -1242,6 +1245,7 @@ function shatterHex(state: GameState, enemy: Enemy): void {
       pendingCd: 0,
       pendingFan: 0,
       pendingAim: 0,
+      freeCd: 0,
     })
   }
 }
@@ -1342,6 +1346,7 @@ function spawnOne(state: GameState, viewRadius: number): void {
     pendingCd: 0,
     pendingFan: 0,
     pendingAim: 0,
+    freeCd: 0,
   })
 }
 
@@ -1373,6 +1378,7 @@ function spawnPentShot(state: GameState, x: number, y: number, angle: number, sp
     pendingCd: 0,
     pendingFan: 0,
     pendingAim: 0,
+    freeCd: 0,
   })
 }
 
@@ -1516,6 +1522,7 @@ function moveEnemies(state: GameState, input: Input, dt: number): void {
     e.hitCd = Math.max(0, e.hitCd - dt)
     e.flash = Math.max(0, e.flash - dt)
     e.orbitCd = Math.max(0, e.orbitCd - dt)
+    e.freeCd = Math.max(0, e.freeCd - dt)
     if (e.fuse > 0) {
       e.fuse -= dt
       e.vx = 0
@@ -1587,6 +1594,8 @@ function separateEnemies(state: GameState): void {
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j]
         if (!b || b.ballistic) continue
+        // Just unstacked from a base Black Hole — do not shove again.
+        if (a.freeCd > 0 || b.freeCd > 0) continue
         let dx = b.x - a.x
         let dy = b.y - a.y
         let dist = Math.hypot(dx, dy)
@@ -2669,12 +2678,15 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
 function unstackHoleEnemies(state: GameState, well: Hole): void {
   const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
   if (trapped.length === 0) return
+  // Cover the close fade plus a beat after vanish so separation cannot shove again.
+  const lock = Math.max(0.55, (well.closeMax > 0 ? well.closeMax : holeCloseTime(false)) + 0.25)
   for (const enemy of trapped) {
     // Kill leftover suck velocity so they don't keep diving into each other.
     enemy.vx = 0
     enemy.vy = 0
+    enemy.freeCd = Math.max(enemy.freeCd, lock)
   }
-  for (let pass = 0; pass < 4; pass++) {
+  for (let pass = 0; pass < 6; pass++) {
     for (let i = 0; i < trapped.length; i++) {
       const a = trapped[i]!
       for (let j = i + 1; j < trapped.length; j++) {

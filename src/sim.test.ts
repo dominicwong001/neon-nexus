@@ -139,6 +139,7 @@ function enemy(over: Partial<Enemy> = {}): Enemy {
     pendingCd: 0,
     pendingFan: 0,
     pendingAim: 0,
+    freeCd: 0,
     ...over,
     maxHp: over.maxHp ?? over.hp ?? 1,
   }
@@ -1469,6 +1470,15 @@ describe('orbs', () => {
       }
       // Suck velocity cleared; no dramatic burst speed.
       assert.ok(Math.hypot(stacked[i]!.vx, stacked[i]!.vy) < 80)
+      assert.ok(stacked[i]!.freeCd > 0.4, 'expected separation lockout after unstack')
+    }
+    const afterUnstack = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
+    // Through the close fade and vanish — no second separation shove.
+    run(pop, input({ aimActive: false }), holeCloseTime(false) + 0.2)
+    assert.equal(pop.holes.length, 0)
+    for (let i = 0; i < stacked.length; i++) {
+      const moved = Math.hypot(stacked[i]!.x - afterUnstack[i]!.x, stacked[i]!.y - afterUnstack[i]!.y)
+      assert.ok(moved < 6, `second shove moved enemy ${i} by ${moved}`)
     }
     // Singularity mid-close still allows soft-overlap (keeps sucking until detonation).
     const hold = createGame(0, 2803)
