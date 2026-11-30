@@ -1429,7 +1429,7 @@ describe('orbs', () => {
     assert.equal(well.dealt.hole, holeDealtBeforeClose)
     assert.equal(well.shocks.length, shocksBefore)
 
-    // Base BH gently unstacks as soon as collapse starts (no dramatic fling).
+    // Base BH stops sucking with no burst — hostiles stay put, no separation shove.
     const pop = createGame(0, 2802)
     pop.spawnCd = 999
     pop.fireCd = 10
@@ -1458,27 +1458,21 @@ describe('orbs', () => {
       enemy({ x: 0, y: 4, radius: 18, hp: 80, speed: 0, vx: 0, vy: -40, phase: 2.0 }),
     ]
     pop.enemies.push(...stacked)
+    const before = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
     step(pop, input({ aimActive: false }), 1 / 30)
     assert.ok((pop.holes[0]?.closing ?? 0) > 0)
-    // Instantly unstacked — no more soft overlap.
     for (let i = 0; i < stacked.length; i++) {
-      for (let j = i + 1; j < stacked.length; j++) {
-        const a = stacked[i]!
-        const b = stacked[j]!
-        const gap = Math.hypot(b.x - a.x, b.y - a.y)
-        assert.ok(gap >= a.radius + b.radius + 5 * BODY - 0.5, `still overlapping: ${gap}`)
-      }
-      // Suck velocity cleared; no dramatic burst speed.
-      assert.ok(Math.hypot(stacked[i]!.vx, stacked[i]!.vy) < 80)
-      assert.ok(stacked[i]!.freeCd > 0.4, 'expected separation lockout after unstack')
+      assert.ok(Math.hypot(stacked[i]!.x - before[i]!.x, stacked[i]!.y - before[i]!.y) < 1)
+      assert.equal(stacked[i]!.vx, 0)
+      assert.equal(stacked[i]!.vy, 0)
+      assert.ok(stacked[i]!.freeCd > 0.4)
     }
-    const afterUnstack = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
-    // Through the close fade and vanish — no second separation shove.
+    const afterClose = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
     run(pop, input({ aimActive: false }), holeCloseTime(false) + 0.2)
     assert.equal(pop.holes.length, 0)
     for (let i = 0; i < stacked.length; i++) {
-      const moved = Math.hypot(stacked[i]!.x - afterUnstack[i]!.x, stacked[i]!.y - afterUnstack[i]!.y)
-      assert.ok(moved < 6, `second shove moved enemy ${i} by ${moved}`)
+      const moved = Math.hypot(stacked[i]!.x - afterClose[i]!.x, stacked[i]!.y - afterClose[i]!.y)
+      assert.ok(moved < 6, `unexpected shove moved enemy ${i} by ${moved}`)
     }
     // Singularity mid-close still allows soft-overlap (keeps sucking until detonation).
     const hold = createGame(0, 2803)

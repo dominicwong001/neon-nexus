@@ -2551,9 +2551,9 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
     const close = holeCloseTime(well.crimson)
     well.closing = close
     well.closeMax = close
-    // Base Black Hole: stop suck and gently unstack right as it starts collapsing.
+    // Base Black Hole: stop sucking and leave hostiles where they are — no burst.
     // Singularity keeps pulling until the final detonation.
-    if (!well.crimson) unstackHoleEnemies(state, well)
+    if (!well.crimson) quietHoleRelease(state, well)
   }
   if (rank <= 0) return
   state.holeCd -= dt
@@ -2674,43 +2674,15 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
   return hit
 }
 
-/** Gentle unstack when a base Black Hole starts collapsing — no dramatic fling. */
-function unstackHoleEnemies(state: GameState, well: Hole): void {
+/** Stop suck velocity and lock out separation — no positional burst. */
+function quietHoleRelease(state: GameState, well: Hole): void {
   const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
   if (trapped.length === 0) return
-  // Cover the close fade plus a beat after vanish so separation cannot shove again.
   const lock = Math.max(0.55, (well.closeMax > 0 ? well.closeMax : holeCloseTime(false)) + 0.25)
   for (const enemy of trapped) {
-    // Kill leftover suck velocity so they don't keep diving into each other.
     enemy.vx = 0
     enemy.vy = 0
     enemy.freeCd = Math.max(enemy.freeCd, lock)
-  }
-  for (let pass = 0; pass < 6; pass++) {
-    for (let i = 0; i < trapped.length; i++) {
-      const a = trapped[i]!
-      for (let j = i + 1; j < trapped.length; j++) {
-        const b = trapped[j]!
-        let dx = b.x - a.x
-        let dy = b.y - a.y
-        let dist = Math.hypot(dx, dy)
-        const min = a.radius + b.radius + 6 * BODY
-        if (dist >= min) continue
-        if (dist < 0.01) {
-          const ang = a.phase + b.phase + pass
-          dx = Math.cos(ang)
-          dy = Math.sin(ang)
-          dist = 1
-        }
-        const nx = dx / dist
-        const ny = dy / dist
-        const push = (min - dist) * 0.5
-        a.x -= nx * push
-        a.y -= ny * push
-        b.x += nx * push
-        b.y += ny * push
-      }
-    }
   }
 }
 
