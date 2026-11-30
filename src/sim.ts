@@ -663,6 +663,20 @@ function freshMods(): Mods {
   return { pulse: 0, caliber: 0, drift: 0, magnet: 0, fork: 0, greed: 0, regen: 0, orbiter: 0, field: 0, ball: 0, drone: 0, tesla: 0, hole: 0 }
 }
 
+/** Cap every upgrade for a loaded-out run (play debug / sandbox start). */
+export function maxOutUpgrades(state: GameState): void {
+  for (const id of Object.keys(UPGRADE_MAX) as (keyof typeof UPGRADE_MAX)[]) {
+    state.mods[id] = UPGRADE_MAX[id]
+  }
+  state.orbitTime = 0.35
+  state.fieldTick = Math.floor(state.time / FIELD.tick)
+  state.ballCd = 0.2
+  state.droneReload = 0.25
+  state.droneCd = 0
+  state.teslaCd = 0.2
+  state.holeCd = 0.25
+}
+
 /** Pentagon / Giant Pentagon fire timing. */
 export const PENT = {
   charge: 0.75,

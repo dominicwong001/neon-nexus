@@ -8,6 +8,7 @@ import {
   chooseUpgrade,
   createGame,
   damageReport,
+  maxOutUpgrades,
   screenToWorld,
   sourceLabel,
   step,
@@ -52,7 +53,7 @@ hintEl.textContent = coarse
   ? 'Left stick drifts · right stick aims · orbs fill the bar'
   : 'WASD drifts · cursor aims · orbs fill the bar'
 
-let state = createGame(loadBest(), seed())
+let state = bootRun(loadBest())
 let fast = localStorage.getItem('neon-fast') === '1'
 let width = 1
 let height = 1
@@ -571,9 +572,16 @@ function formatDamage(value: number): string {
   return value.toFixed(1)
 }
 
+function bootRun(best: number): GameState {
+  const next = createGame(best, seed())
+  // Sandbox start — every upgrade at max (Halo, Quantum Core, Singularity, etc.).
+  maxOutUpgrades(next)
+  return next
+}
+
 function reform(): void {
   closeTimeline()
-  state = createGame(Math.max(state.best, loadBest()), seed())
+  state = bootRun(Math.max(state.best, loadBest()))
   overlay.hidden = true
   levelEl.hidden = true
   deathShown = false
