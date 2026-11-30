@@ -592,14 +592,17 @@ function followDrone(state: GameState, dt: number): void {
     state.droneVx += (vx - state.droneVx) * k
     state.droneVy += (vy - state.droneVy) * k
   }
-  faceDrone(state)
 }
 
-function faceDrone(state: GameState): void {
+function faceDrone(state: GameState, dt: number): void {
   const want = state.reticleOn
     ? Math.atan2(state.reticleY - state.droneY, state.reticleX - state.droneX)
     : state.aim
-  state.droneFace = want
+  const diff = Math.atan2(Math.sin(want - state.droneFace), Math.cos(want - state.droneFace))
+  // Combat locks ease on; idle follow of player aim stays a bit snappier.
+  const rate = state.reticleOn ? 8 : 12
+  const k = 1 - Math.exp(-rate * Math.max(0, dt))
+  state.droneFace += diff * k
 }
 
 function droneAimed(state: GameState): boolean {
@@ -864,7 +867,7 @@ function simulate(state: GameState, input: Input, dt: number, events: StepEvents
   launchBalls(state, dt)
   moveBalls(state, input, dt, events)
   updateDrone(state, dt, events)
-  faceDrone(state)
+  if (state.mods.drone > 0) faceDrone(state, dt)
   updateTesla(state, dt, events, input.viewW, input.viewH)
   updateHoles(state, dt, events, input.viewW, input.viewH)
   moveOrbs(state, input, dt, events)
@@ -2150,7 +2153,6 @@ function updateDrone(state: GameState, dt: number, events: StepEvents): void {
   glideDroneReticle(state, dt)
   if (state.droneReload > 0) {
     state.droneReload = Math.max(0, state.droneReload - dt)
-    faceDrone(state)
     return
   }
   if (storm && !enemiesInDroneRange(state)) {
@@ -2179,7 +2181,7 @@ function updateDrone(state: GameState, dt: number, events: StepEvents): void {
       }
     }
   }
-  faceDrone(state)
+  // Facing is eased once per tick in step(); wait until aimed before the first volley.
   if (!storm && !roundOpen && !droneAimed(state)) return
   state.droneBurst = Math.max(0, state.droneBurst - dt)
   state.droneCd -= dt

@@ -2202,14 +2202,14 @@ describe('orbs', () => {
     lob.droneReload = 0
     lob.droneBurst = 0
     lob.enemies.push(enemy({ x: 220, y: 0, hp: 800, radius: 70, speed: 0 }))
-    step(lob, input({ aimActive: false }), 1 / 60)
+    for (let n = 0; n < 60 && lob.mortars.length < 1; n++) step(lob, input({ aimActive: false }), 1 / 60)
     assert.equal(lob.reticleOn, true)
     assert.equal(lob.reticleX, 220)
     assert.equal(lob.enemies[0]?.hp, 800)
     assert.ok(lob.mortars.length >= 1)
     const aim = Math.atan2(lob.reticleY - lob.droneY, lob.reticleX - lob.droneX)
     const gap = Math.atan2(Math.sin(aim - lob.droneFace), Math.cos(aim - lob.droneFace))
-    assert.ok(Math.abs(gap) < 0.16)
+    assert.ok(Math.abs(gap) < 0.12)
     const first = lob.mortars[0]
     assert.ok(first)
     const lockedX = lob.reticleX
@@ -2443,10 +2443,10 @@ describe('orbs', () => {
     yaw.fireCd = 10
     yaw.enemies.push(enemy({ x: yaw.droneX, y: yaw.droneY - 240, hp: 400, radius: 16, speed: 0 }))
     yaw.droneFace = 0
-    for (let n = 0; n < 8; n++) step(yaw, input({ aimActive: false }), 1 / 60)
+    for (let n = 0; n < 45; n++) step(yaw, input({ aimActive: false }), 1 / 60)
     const faced = Math.atan2(yaw.reticleY - yaw.droneY, yaw.reticleX - yaw.droneX)
     const yawGap = Math.atan2(Math.sin(faced - yaw.droneFace), Math.cos(faced - yaw.droneFace))
-    assert.ok(Math.abs(yawGap) < 0.02)
+    assert.ok(Math.abs(yawGap) < 0.05)
     let up = 0
     let down = 0
     let near = storm.mortars[0]
@@ -2569,11 +2569,11 @@ describe('orbs', () => {
     turning.droneAimX = turning.reticleX
     turning.droneAimY = turning.reticleY
     turning.enemies.push(enemy({ x: turning.reticleX, y: turning.reticleY, hp: 9000, radius: 16, speed: 0 }))
-    for (let n = 0; n < 40; n++) step(turning, input({ aimActive: false }), 1 / 60)
+    for (let n = 0; n < 60; n++) step(turning, input({ aimActive: false }), 1 / 60)
     assert.ok(turning.mortars.length >= 3)
     const want = Math.atan2(turning.reticleY - turning.droneY, turning.reticleX - turning.droneX)
     const still = Math.atan2(Math.sin(want - turning.droneFace), Math.cos(want - turning.droneFace))
-    assert.ok(Math.abs(still) < 0.02)
+    assert.ok(Math.abs(still) < 0.08)
 
     const sweep = createGame(0, 63)
     sweep.spawnCd = 999
@@ -2583,10 +2583,10 @@ describe('orbs', () => {
     sweep.droneFace = 0
     const aimX = sweep.playerX + 40
     const aimY = sweep.playerY - 280
-    step(sweep, input({ aimX, aimY, aimActive: true }), 1 / 60)
+    for (let n = 0; n < 30; n++) step(sweep, input({ aimX, aimY, aimActive: true }), 1 / 60)
     const swept = Math.atan2(aimY - sweep.playerY, aimX - sweep.playerX)
     const sweptGap = Math.atan2(Math.sin(swept - sweep.droneFace), Math.cos(swept - sweep.droneFace))
-    assert.ok(Math.abs(sweptGap) < 0.02)
+    assert.ok(Math.abs(sweptGap) < 0.05)
 
     const away = createGame(0, 62)
     away.spawnCd = 999

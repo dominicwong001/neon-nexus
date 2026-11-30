@@ -333,16 +333,17 @@ function paintHoleBody(
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
   fillRadial(ctx, 0, core * 1.85, red
-    ? [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(255,210,140,1)'], [0.55, 'rgba(255,120,45,1)'], [0.82, 'rgba(220,28,40,1)'], [1, 'rgba(90,6,16,0)']]
-    : [[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(200,208,222,1)'], [0.8, 'rgba(110,118,135,1)'], [1, 'rgba(45,50,60,0)']])
-  fillRadial(ctx, core * 1.15, plasmaR, red
-    ? [[0, 'rgba(255,140,55,0.95)'], [0.4, 'rgba(230,40,45,0.75)'], [0.72, 'rgba(120,10,24,0.3)'], [1, 'rgba(50,0,8,0)']]
-    : [[0, 'rgba(185,194,210,0.95)'], [0.45, 'rgba(130,138,155,0.65)'], [0.75, 'rgba(80,86,102,0.25)'], [1, 'rgba(40,45,55,0)']])
+    ? [[0, 'rgba(255,255,255,1)'], [0.22, 'rgba(255,220,160,0.95)'], [0.48, 'rgba(255,140,55,0.85)'], [0.72, 'rgba(230,50,40,0.55)'], [0.9, 'rgba(120,12,22,0.18)'], [1, 'rgba(40,0,8,0)']]
+    : [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(220,228,240,0.95)'], [0.65, 'rgba(160,170,190,0.7)'], [0.88, 'rgba(90,96,112,0.25)'], [1, 'rgba(45,50,60,0)']])
+  fillRadial(ctx, core * 1.05, plasmaR, red
+    ? [[0, 'rgba(255,160,70,0)'], [0.18, 'rgba(255,150,60,0.55)'], [0.45, 'rgba(235,55,45,0.55)'], [0.75, 'rgba(120,10,24,0.22)'], [1, 'rgba(50,0,8,0)']]
+    : [[0, 'rgba(185,194,210,0)'], [0.2, 'rgba(185,194,210,0.55)'], [0.5, 'rgba(130,138,155,0.5)'], [0.8, 'rgba(80,86,102,0.18)'], [1, 'rgba(40,45,55,0)']])
   if (!lean) ctx.globalCompositeOperation = 'lighter'
   fillRadial(ctx, core * 0.55, core * 2.35, [
     [0, `rgba(${hot}, 0)`],
-    [0.35, red ? `rgba(255,180,90,${lean ? 0.22 : 0.36})` : `rgba(${hot},${lean ? 0.18 : 0.28})`],
-    [0.7, red ? 'rgba(255,60,40,0.14)' : 'rgba(230,236,248,0.1)'],
+    [0.28, red ? `rgba(255,180,90,${lean ? 0.16 : 0.26})` : `rgba(${hot},${lean ? 0.14 : 0.22})`],
+    [0.58, red ? 'rgba(255,90,45,0.14)' : 'rgba(230,236,248,0.1)'],
+    [0.85, red ? 'rgba(255,50,35,0.05)' : 'rgba(200,210,230,0.04)'],
     [1, 'rgba(0,0,0,0)'],
   ])
 
@@ -564,13 +565,13 @@ function paintHoleVoid(
   ])
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
-  // Pitch-black core stays solid longer, then soft-falls only at the outer rim.
-  fillRadial(ctx, 0, core * 1.48, [
+  // Soft black falloff so orange/white plasma blends into the void.
+  fillRadial(ctx, 0, core * 1.55, [
     [0, 'rgba(0,0,0,1)'],
-    [0.62, 'rgba(0,0,0,1)'],
-    [0.78, 'rgba(0,0,0,0.98)'],
-    [0.88, 'rgba(0,0,0,0.7)'],
-    [0.95, 'rgba(0,0,0,0.28)'],
+    [0.42, 'rgba(0,0,0,1)'],
+    [0.62, 'rgba(0,0,0,0.92)'],
+    [0.78, 'rgba(0,0,0,0.62)'],
+    [0.9, 'rgba(0,0,0,0.28)'],
     [1, 'rgba(0,0,0,0)'],
   ])
   ctx.restore()
@@ -590,10 +591,10 @@ function paintHoleCenterGlow(
   ctx.translate(X(well.x), Y(well.y))
   ctx.globalAlpha = Math.min(1, 0.55 + scale * 0.35)
   ctx.globalCompositeOperation = 'lighter'
-  // Start outside the solid void so the center stays black.
-  fillRadial(ctx, core * 0.85, core * 1.95, red
-    ? [[0, 'rgba(255,200,140,0)'], [0.25, 'rgba(255,130,55,0.32)'], [0.65, 'rgba(255,60,35,0.14)'], [1, 'rgba(255,40,30,0)']]
-    : [[0, 'rgba(235,240,250,0)'], [0.25, 'rgba(200,212,235,0.26)'], [0.65, 'rgba(170,180,205,0.1)'], [1, 'rgba(150,160,180,0)']])
+  // Wider soft wash so the hot rim eases into black instead of a hard band.
+  fillRadial(ctx, core * 0.7, core * 2.05, red
+    ? [[0, 'rgba(255,200,140,0)'], [0.18, 'rgba(255,150,70,0.2)'], [0.45, 'rgba(255,100,45,0.22)'], [0.75, 'rgba(255,55,35,0.1)'], [1, 'rgba(255,40,30,0)']]
+    : [[0, 'rgba(235,240,250,0)'], [0.18, 'rgba(210,220,240,0.16)'], [0.45, 'rgba(190,200,220,0.18)'], [0.75, 'rgba(165,175,200,0.08)'], [1, 'rgba(150,160,180,0)']])
   ctx.restore()
 }
 
@@ -1547,11 +1548,11 @@ function drawOrbiters(
 }
 
 function drawSaw(ctx: CanvasRenderingContext2D, r: number, halo: boolean, hub = r * 0.4): void {
+  // Halo stays fully red — no pale/white rim.
   const edge = halo ? '#ff2d3a' : '#ffffff'
-  const hot = halo ? '#ff9aa0' : '#ffffff'
-  // Slightly shorter spikes so the hub reads clearer.
+  const hot = halo ? '#ff4558' : '#ffffff'
   const spikes = halo ? 10 : 8
-  const tip = r * (halo ? 1.06 : 1.02)
+  const tip = r * (halo ? 0.98 : 0.96)
   const ring = r * (halo ? 0.68 : 0.72)
   const hole = hub
   const step = (Math.PI * 2) / spikes
@@ -1695,13 +1696,13 @@ function drawMortars(
     ctx.restore()
     if (!lean) {
       const glow = glowFor(ink)
-      const s = shell.storm ? 72 : 58
+      const s = shell.storm ? 42 : 34
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = shell.storm ? 0.9 : 0.78
+      ctx.globalAlpha = shell.storm ? 0.42 : 0.36
       ctx.drawImage(glow, X(pose.x) - s / 2, Y(pose.y) - s / 2, s, s)
-      ctx.globalAlpha = shell.storm ? 0.4 : 0.32
-      ctx.drawImage(glow, X(pose.x) - s, Y(pose.y) - s, s * 2, s * 2)
+      ctx.globalAlpha = shell.storm ? 0.14 : 0.12
+      ctx.drawImage(glow, X(pose.x) - s * 0.85, Y(pose.y) - s * 0.85, s * 1.7, s * 1.7)
       ctx.restore()
     }
     ctx.save()
@@ -1737,13 +1738,13 @@ function drawDrone(
   ctx.rotate(state.droneFace)
   if (!lean) {
     const glow = glowFor(ink)
-    const s = storm ? 78 : 64
+    const s = storm ? 48 : 40
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = storm ? 0.85 : 0.72
+    ctx.globalAlpha = storm ? 0.4 : 0.34
     ctx.drawImage(glow, -s / 2, -s / 2, s, s)
-    ctx.globalAlpha = storm ? 0.35 : 0.28
-    ctx.drawImage(glow, -s * 0.9, -s * 0.9, s * 1.8, s * 1.8)
+    ctx.globalAlpha = storm ? 0.12 : 0.1
+    ctx.drawImage(glow, -s * 0.85, -s * 0.85, s * 1.7, s * 1.7)
     ctx.restore()
   }
   const r = 13
