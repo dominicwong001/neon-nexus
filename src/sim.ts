@@ -2951,7 +2951,7 @@ function nearestArc(
 
 function shockArc(state: GameState, x: number, y: number, reactor: boolean): void {
   const color = reactor ? '#ff2d3a' : '#ffffff'
-  burst(state, x, y, color, reactor ? 14 : 10, reactor ? 280 : 220)
+  burst(state, x, y, color, reactor ? 14 : 10, reactor ? 520 : 420)
 }
 
 function jaggedStrike(state: GameState, skyY: number, enemy: Enemy): Jagged {
@@ -3012,7 +3012,7 @@ function impactBursts(state: GameState, x: number, y: number): Burst[] {
       2,
       reach * 0.42,
     )
-    const speed = 280 + state.rng() * 360
+    const speed = 520 + state.rng() * 560
     rays.push({
       jag: { pts, half: inkWidths(state, pts.length, 2.35, 0.1) },
       vx: Math.cos(angle) * speed,
@@ -3058,14 +3058,14 @@ function impactShards(state: GameState, x: number, y: number): Shard[] {
   const count = 8 + Math.floor(state.rng() * 4)
   for (let i = 0; i < count; i++) {
     const angle = state.rng() * Math.PI * 2
-    const speed = 240 + state.rng() * 420
+    const speed = 480 + state.rng() * 640
     shards.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       angle,
-      spin: (state.rng() - 0.5) * 16,
+      spin: (state.rng() - 0.5) * 22,
       size: 8 + state.rng() * 16,
     })
   }
@@ -3315,7 +3315,8 @@ function decayFx(state: GameState, dt: number): void {
       state.bolts.splice(i, 1)
       continue
     }
-    const damp = Math.exp(-5.4 * dt)
+    // Lighter drag so impact sparks stay snappy through the bolt flash.
+    const damp = Math.exp(-3.2 * dt)
     for (const shard of bolt.shards) {
       shard.x += shard.vx * dt
       shard.y += shard.vy * dt
