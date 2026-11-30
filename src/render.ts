@@ -1098,7 +1098,8 @@ function drawBullets(
   for (const b of state.bullets) {
     ctx.save()
     ctx.translate(X(b.x), Y(b.y))
-    ctx.rotate(Math.atan2(b.vy - state.playerVy, b.vx - state.playerVx))
+    // Aim along the bullet's own velocity — not relative to drift, or shots wiggle while moving.
+    ctx.rotate(Math.atan2(b.vy, b.vx))
     ctx.scale(BODY, BODY)
     // Same footprint as the old diamond — solid rectangle stream.
     ctx.fillStyle = '#ffffff'
