@@ -1575,9 +1575,10 @@ function moveEnemies(state: GameState, input: Input, dt: number): void {
 
 function insideActiveHole(state: GameState, enemy: Enemy): boolean {
   for (const well of state.holes) {
-    // Soft-overlap while the well exists (live or fading). No release pop when suck stops —
-    // Singularity still detonates separately; base BH just vanishes.
+    // Soft-overlap while sucking. Base BH unstacks when collapse starts (no soft stack).
+    // Singularity keeps the stack through the pinch until it detonates.
     if (well.blast > 0) continue
+    if (well.closing > 0 && !well.crimson) continue
     if (well.radius <= 0) continue
     if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= well.radius + enemy.radius) return true
   }
@@ -2534,11 +2535,7 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
       well.closing = 0
       well.closeMax = -1
       if (well.crimson) collapseHole(state, well, events)
-      else {
-        // Base BH: vanish quietly — lock separation so stacked hostiles are not shoved apart.
-        quietHoleRelease(state, well)
-        state.holes.splice(i, 1)
-      }
+      else state.holes.splice(i, 1)
       continue
     }
     well.life -= dt
@@ -2556,13 +2553,9 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
     const close = holeCloseTime(well.crimson)
     well.closing = close
     well.closeMax = close
-    // Clear leftover suck velocity when base BH starts fading — no positional burst.
-    if (!well.crimson) {
-      for (const enemy of enemiesInWell(state, well, Math.max(well.radius, 1))) {
-        enemy.vx = 0
-        enemy.vy = 0
-      }
-    }
+    // Base BH: instantly unstack so hostiles stop overlapping (once).
+    // Singularity keeps sucking/stacking until detonation.
+    if (!well.crimson) unstackHoleEnemies(state, well)
   }
   if (rank <= 0) return
   state.holeCd -= dt
@@ -2683,14 +2676,41 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
   return hit
 }
 
-/** After a base well vanishes — no shove, just lock separation briefly. */
-function quietHoleRelease(state: GameState, well: Hole): void {
+/** Instantly unstack hostiles when a base Black Hole starts collapsing — no fling. */
+function unstackHoleEnemies(state: GameState, well: Hole): void {
   const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
   if (trapped.length === 0) return
+  const lock = Math.max(0.7, (well.closeMax > 0 ? well.closeMax : holeCloseTime(false)) + 0.3)
   for (const enemy of trapped) {
     enemy.vx = 0
     enemy.vy = 0
-    enemy.freeCd = Math.max(enemy.freeCd, 0.85)
+    enemy.freeCd = Math.max(enemy.freeCd, lock)
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 0; i < trapped.length; i++) {
+      const a = trapped[i]!
+      for (let j = i + 1; j < trapped.length; j++) {
+        const b = trapped[j]!
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let dist = Math.hypot(dx, dy)
+        const min = a.radius + b.radius + 6 * BODY
+        if (dist >= min) continue
+        if (dist < 0.01) {
+          const ang = a.phase + b.phase + pass
+          dx = Math.cos(ang)
+          dy = Math.sin(ang)
+          dist = 1
+        }
+        const nx = dx / dist
+        const ny = dy / dist
+        const push = (min - dist) * 0.5
+        a.x -= nx * push
+        a.y -= ny * push
+        b.x += nx * push
+        b.y += ny * push
+      }
+    }
   }
 }
 
