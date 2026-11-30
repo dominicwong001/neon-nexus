@@ -1429,7 +1429,7 @@ describe('orbs', () => {
     assert.equal(well.dealt.hole, holeDealtBeforeClose)
     assert.equal(well.shocks.length, shocksBefore)
 
-    // Base BH stops sucking with no burst — hostiles stay put, no separation shove.
+    // Base BH fades with no burst — stack stays, no separation shove on vanish.
     const pop = createGame(0, 2802)
     pop.spawnCd = 999
     pop.fireCd = 10
@@ -1460,21 +1460,18 @@ describe('orbs', () => {
     pop.enemies.push(...stacked)
     step(pop, input({ aimActive: false }), 1 / 30)
     assert.ok((pop.holes[0]?.closing ?? 0) > 0)
-    for (const foe of stacked) {
-      assert.equal(foe.vx, 0)
-      assert.equal(foe.vy, 0)
-      assert.ok(foe.freeCd > 0.4)
-    }
-    const afterClose = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
-    // Still overlapping is fine — just no burst shove through the fade.
-    const stillStacked = Math.hypot(stacked[1]!.x - stacked[0]!.x, stacked[1]!.y - stacked[0]!.y)
-    assert.ok(stillStacked < stacked[0]!.radius + stacked[1]!.radius)
+    const midGap = Math.hypot(stacked[1]!.x - stacked[0]!.x, stacked[1]!.y - stacked[0]!.y)
+    assert.ok(midGap < stacked[0]!.radius + stacked[1]!.radius - 2, `expected stack during fade, gap=${midGap}`)
+    const beforeVanish = stacked.map((foe) => ({ x: foe.x, y: foe.y }))
     run(pop, input({ aimActive: false }), holeCloseTime(false) + 0.2)
     assert.equal(pop.holes.length, 0)
+    assert.ok(stacked.every((foe) => foe.freeCd > 0))
     for (let i = 0; i < stacked.length; i++) {
-      const moved = Math.hypot(stacked[i]!.x - afterClose[i]!.x, stacked[i]!.y - afterClose[i]!.y)
-      assert.ok(moved < 6, `unexpected shove moved enemy ${i} by ${moved}`)
+      const moved = Math.hypot(stacked[i]!.x - beforeVanish[i]!.x, stacked[i]!.y - beforeVanish[i]!.y)
+      assert.ok(moved < 6, `burst shove moved enemy ${i} by ${moved}`)
     }
+    const afterGap = Math.hypot(stacked[1]!.x - stacked[0]!.x, stacked[1]!.y - stacked[0]!.y)
+    assert.ok(afterGap < stacked[0]!.radius + stacked[1]!.radius, `expected no unstack burst, gap=${afterGap}`)
     // Singularity mid-close still allows soft-overlap (keeps sucking until detonation).
     const hold = createGame(0, 2803)
     hold.spawnCd = 999

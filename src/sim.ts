@@ -1575,10 +1575,9 @@ function moveEnemies(state: GameState, input: Input, dt: number): void {
 
 function insideActiveHole(state: GameState, enemy: Enemy): boolean {
   for (const well of state.holes) {
-    // Soft-overlap only while actively sucking. Base BH unstacks when closing starts;
-    // Singularity keeps the stack through the pinch until it detonates.
+    // Soft-overlap while the well exists (live or fading). No release pop when suck stops —
+    // Singularity still detonates separately; base BH just vanishes.
     if (well.blast > 0) continue
-    if (well.closing > 0 && !well.crimson) continue
     if (well.radius <= 0) continue
     if (Math.hypot(enemy.x - well.x, enemy.y - well.y) <= well.radius + enemy.radius) return true
   }
@@ -2535,12 +2534,18 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
       well.closing = 0
       well.closeMax = -1
       if (well.crimson) collapseHole(state, well, events)
-      else state.holes.splice(i, 1)
+      else {
+        // Base BH: vanish quietly — lock separation so stacked hostiles are not shoved apart.
+        quietHoleRelease(state, well)
+        state.holes.splice(i, 1)
+      }
       continue
     }
     well.life -= dt
     well.tickCd -= dt
-    pullIntoHole(state, well, dt)
+    // Base Black Hole stops pulling as soon as life ends (closing starts next);
+    // only pull while still live. Singularity keeps pull during its close branch above.
+    if (well.life > 0) pullIntoHole(state, well, dt)
     if (well.tickCd <= 0) {
       well.tickCd += HOLE.tick
       tickHole(state, well, events)
@@ -2551,9 +2556,13 @@ function updateHoles(state: GameState, dt: number, events: StepEvents, viewW: nu
     const close = holeCloseTime(well.crimson)
     well.closing = close
     well.closeMax = close
-    // Base Black Hole: stop sucking and leave hostiles where they are — no burst.
-    // Singularity keeps pulling until the final detonation.
-    if (!well.crimson) quietHoleRelease(state, well)
+    // Clear leftover suck velocity when base BH starts fading — no positional burst.
+    if (!well.crimson) {
+      for (const enemy of enemiesInWell(state, well, Math.max(well.radius, 1))) {
+        enemy.vx = 0
+        enemy.vy = 0
+      }
+    }
   }
   if (rank <= 0) return
   state.holeCd -= dt
@@ -2674,15 +2683,14 @@ function enemiesInWell(state: GameState, well: Hole, reach: number): Enemy[] {
   return hit
 }
 
-/** Stop suck velocity and lock out separation — no positional burst. */
+/** After a base well vanishes — no shove, just lock separation briefly. */
 function quietHoleRelease(state: GameState, well: Hole): void {
   const trapped = enemiesInWell(state, well, Math.max(well.radius, 1))
   if (trapped.length === 0) return
-  const lock = Math.max(0.55, (well.closeMax > 0 ? well.closeMax : holeCloseTime(false)) + 0.25)
   for (const enemy of trapped) {
     enemy.vx = 0
     enemy.vy = 0
-    enemy.freeCd = Math.max(enemy.freeCd, lock)
+    enemy.freeCd = Math.max(enemy.freeCd, 0.85)
   }
 }
 

@@ -1375,14 +1375,14 @@ function drawOrbiters(
 function drawSaw(ctx: CanvasRenderingContext2D, r: number, halo: boolean, hub = r * 0.4): void {
   const edge = halo ? '#ff2d3a' : '#ffffff'
   const hot = halo ? '#ff9aa0' : '#ffffff'
-  // Swept teeth; Sentinel keeps shorter spikes than Halo.
+  // Swept teeth — Sentinel blades stay short; Halo a touch longer.
   const spikes = halo ? 10 : 8
-  const tip = r * (halo ? 1.08 : 0.96)
-  const ring = r * (halo ? 0.72 : 0.78)
+  const tip = r * (halo ? 1.0 : 0.88)
+  const ring = r * (halo ? 0.74 : 0.8)
   const hole = hub
   const step = (Math.PI * 2) / spikes
-  const base = step * (halo ? 0.34 : 0.4)
-  const leanAmt = step * (halo ? 0.45 : 0.36)
+  const base = step * (halo ? 0.36 : 0.42)
+  const leanAmt = step * (halo ? 0.4 : 0.3)
   ctx.beginPath()
   for (let i = 0; i < spikes; i++) {
     const a = (i / spikes) * Math.PI * 2 - Math.PI / 2
