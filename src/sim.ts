@@ -2692,6 +2692,8 @@ function pullIntoHole(
   for (const enemy of state.enemies) {
     // Hostiles only — never yank projectiles (hex shards / ballistic pieces).
     if (enemy.fuse > 0 || enemy.ballistic) continue
+    // Elite giants stand their ground against the suck (still burn from ticks/blast).
+    if (giantHex(enemy) || giantPentagon(enemy)) continue
     const dx = well.x - enemy.x
     const dy = well.y - enemy.y
     const dist = Math.hypot(dx, dy)
@@ -2811,14 +2813,14 @@ const SINGULARITY_DUST = [
 ]
 
 function singularityDust(state: GameState, x: number, y: number, absorbed: number): void {
-  const count = Math.min(1800, 1100 + Math.floor(absorbed * 2.4))
-  // Travel matches the blast ring (particle update damps at ~2.2, so speed is compensated).
+  // Sparser outer shell + a thinner inner spray so the detonation isn't just a packed ring.
+  const ringCount = Math.min(520, 260 + Math.floor(absorbed * 0.85))
+  const innerCount = Math.min(240, 110 + Math.floor(absorbed * 0.4))
   const reach = holeBlastRadius(absorbed)
   const damp = 2.2
-  for (let i = 0; i < count; i++) {
+  const spit = (travel: number, sizeBoost: number, i: number) => {
     const a = state.rng() * Math.PI * 2
-    const life = 0.45 + state.rng() * 0.55
-    const travel = reach * (0.88 + state.rng() * 0.14)
+    const life = 0.4 + state.rng() * 0.55
     const frac = 1 - Math.exp(-damp * life)
     const s = (travel * damp) / Math.max(0.2, frac)
     pushParticle(state, {
@@ -2828,9 +2830,18 @@ function singularityDust(state: GameState, x: number, y: number, absorbed: numbe
       vy: Math.sin(a) * s,
       life,
       max: life,
-      size: (0.7 + state.rng() * 11 + (i % 7 === 0 ? 6 : 0) + (i % 13 === 0 ? 9 : 0)) * BODY,
+      size: (0.6 + state.rng() * 9 + sizeBoost) * BODY,
       color: SINGULARITY_DUST[(i + Math.floor(state.rng() * SINGULARITY_DUST.length)) % SINGULARITY_DUST.length]!,
     })
+  }
+  for (let i = 0; i < ringCount; i++) {
+    // Thin outer band — less packed than before.
+    spit(reach * (0.84 + state.rng() * 0.16), i % 11 === 0 ? 7 : i % 5 === 0 ? 3 : 0, i)
+  }
+  for (let i = 0; i < innerCount; i++) {
+    // Expand through the interior at mixed radii (bias slightly outward).
+    const t = Math.pow(state.rng(), 0.65)
+    spit(reach * (0.1 + t * 0.72), i % 9 === 0 ? 4 : 0, i + 97)
   }
 }
 

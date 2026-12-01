@@ -1384,6 +1384,63 @@ describe('orbs', () => {
     assert.ok(well.dealt.hole > 0)
     assert.equal(well.holes.length, 1)
 
+    // Giant hex / giant pent stand against the suck but still burn.
+    const elites = createGame(0, 2810)
+    elites.spawnCd = 999
+    elites.fireCd = 10
+    elites.invuln = 5
+    elites.holeCd = 999
+    elites.holes.push({
+      x: 0,
+      y: 0,
+      life: 3,
+      max: 3,
+      radius: 260,
+      pull: holePull(3),
+      damage: holeDamage(3),
+      tickCd: 0,
+      absorbed: 0,
+      crimson: false,
+      rank: 3,
+      closing: 0,
+      closeMax: 0,
+      blast: 0,
+      blastMax: 0,
+      blastRadius: 0,
+    })
+    const gHex = enemy({
+      x: 90,
+      y: 0,
+      kind: 3,
+      hp: 5000,
+      maxHp: 5000,
+      radius: 40 * BODY * 1.95,
+      speed: 0,
+      vx: 0,
+      vy: 0,
+    })
+    const gPent = enemy({
+      x: -90,
+      y: 0,
+      kind: 1,
+      hp: 3000,
+      maxHp: 3000,
+      radius: 40 * BODY * 1.8,
+      speed: 0,
+      vx: 0,
+      vy: 0,
+    })
+    elites.enemies.push(gHex, gPent)
+    const hexX = gHex.x
+    const pentX = gPent.x
+    const hexHp = gHex.hp
+    const pentHp = gPent.hp
+    run(elites, input({ aimActive: false }), 0.55)
+    assert.ok(Math.abs(gHex.x - hexX) < 1.5, `giant hex should not be sucked, dx=${gHex.x - hexX}`)
+    assert.ok(Math.abs(gPent.x - pentX) < 1.5, `giant pent should not be sucked, dx=${gPent.x - pentX}`)
+    assert.ok(gHex.hp < hexHp)
+    assert.ok(gPent.hp < pentHp)
+
     // Suck lets hostiles force-overlap (not collapse to a point).
     const stack = createGame(0, 2801)
     stack.spawnCd = 999
@@ -1560,7 +1617,9 @@ describe('orbs', () => {
     assert.equal(far.hp, 2000)
     assert.ok(nova.dealt.hole >= holeBlastDamage(180))
     assert.ok(nova.shocks.some((s) => (s.span ?? 0) > 40))
-    assert.ok(nova.particles.length > 800)
+    // Sparser ring + inner fill — still a thick spray, not the old packed shell.
+    assert.ok(nova.particles.length > 400)
+    assert.ok(nova.particles.length < 900)
   })
 
   it('opens three upgrades when the bar fills and freezes the pit', () => {
